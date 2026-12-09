@@ -1,12 +1,6 @@
-## Torus TV Browser 1.0.5
+## Torus TV Browser 1.0.6
 
-The first release on torusapps.com.
+- New app icon: the torus now sits above a blue TV tag, matching the other Torus TV apps (Swarm TV, Vidora TV). The TV home-screen banner has the same tag.
+- The themed (one-colour) icon on Android 13 and later has the TV tag too.
 
-A private web browser for Android TV that also works on phones and tablets.
-
-- Made for the TV remote: a pointer mode, D-pad links and an on-screen caret
-- Favourites in folders, with bookmark import
-- History off unless you switch it on
-- No accounts, no adverts, no tracking
-
-Download TorusTVBrowser.apk below, or from https://torusapps.com/torus-tv-browser/
+Installs over the earlier version and keeps everything.
