@@ -12,10 +12,27 @@
 
 Torus TV Browser is a private web browser for Android TV that also works on phones and tablets. It is built for the remote, with a pointer mode and easy link picking, keeps favourites in folders, and keeps history off unless you switch it on. No adverts, no account and no tracking.
 
-- Made for the TV remote: a pointer mode, D-pad links and an on-screen caret
-- Favourites in folders, with bookmark import
-- History off unless you switch it on
-- No accounts, no adverts, no tracking
+### Made for the TV
+
+- **Pointer mode:** Move a cursor around the page with the D-pad. Hold OK over a link to see its actions.
+- **Link picking:** Step from link to link and control to control without a pointer.
+- **Remote and keyboard controls:** Zoom, scroll, back and find on the page, all from the remote.
+- **Send a page to your phone:** Show the page's address as a QR code to carry on reading on your phone.
+- **Updates itself:** New versions download from torusapps.com and install on their own, so you never have to put an app file on the TV again.
+
+### Browsing
+
+- **Up to eight tabs:** Open links in a new tab or the same one.
+- **Favourites in folders:** Shown on Home, with import and export of bookmark files.
+- **Downloads:** Save files to Downloads, including from sites you are signed in to.
+- **Find on page:** Search the page and step through the matches.
+
+### Privacy
+
+- **History off by default:** Turn it on if you want it, and clear it any time.
+- **Sessions that clear themselves:** Tabs and temporary site data are cleared when a session ends.
+- **Remembered sign-ins only by choice:** Only sites you pick can keep you signed in, and you can forget any of them.
+- **Safe Browsing when you want it:** Android WebView's Safe Browsing is off until you switch it on.
 
 ## Download the Torus TV Browser APK
 
