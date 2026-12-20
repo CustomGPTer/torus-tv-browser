@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Torus, a little smaller and higher to make room for the TV tag -->
+    <item android:drawable="@drawable/torus_icon_foreground"
+        android:left="24dp" android:right="24dp" android:top="17dp" android:bottom="31dp" />
+    <item android:drawable="@drawable/torus_tv_tag" />
+</layer-list>

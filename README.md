@@ -8,6 +8,29 @@
 
 <p align="center"><img src="screens/torus-tv-browser-1.webp" width="380" alt="Torus TV Browser screen 1"> <img src="screens/torus-tv-browser-2.webp" width="380" alt="Torus TV Browser screen 2"></p>
 
+## Open source
+
+Torus TV Browser is free and open source under the [GNU GPL version 3](LICENSE), with the additional terms in [NOTICE](NOTICE). Anyone can read the code, check what it does and build it themselves.
+
+- **Source code:** the [`TorusTVBrowser/`](TorusTVBrowser/) folder.
+- **How it is secured:** [SECURITY.md](SECURITY.md) explains what it protects against and how.
+- **Every release is checked:** the [Verify release](../../actions/workflows/verify.yml) workflow builds Torus TV Browser from this code and confirms the published APK matches it file for file (apart from its signature).
+- **Forks are welcome,** but they must keep the credit "Based on Torus TV Browser by Jonathan Jackson – torusapps.com" in their About screen, use their own name and icon, and stay under GPL-3.0.
+- **Questions and ideas:** [Torus Apps community](https://github.com/CustomGPTer/torus-community/discussions).
+
+### Build it yourself
+
+JDK 21 and the Android SDK:
+
+```
+cd TorusTVBrowser
+echo "sdk.dir=/path/to/android-sdk" > local.properties
+./gradlew :app:assembleRelease
+python3 ../.github/verify_apk.py TorusTVBrowser.apk app/build/outputs/apk/release/app-release-unsigned.apk
+```
+
+Without the signing files the build is left unsigned. The last line compares your build with an APK downloaded from torusapps.com or the Releases page.
+
 ## About Torus TV Browser
 
 Torus TV Browser is a private web browser for Android TV that also works on phones and tablets. It is built for the remote, with a pointer mode and easy link picking, keeps favourites in folders, and keeps history off unless you switch it on. No adverts, no account and no tracking.

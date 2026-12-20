@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- TV tag -->
+    <path android:fillColor="#FF5AAEFF" android:pathData="M44,72 H64 A5,5 0 0 1 64,82 H44 A5,5 0 0 1 44,72 Z"/>
+    <path android:strokeColor="#FF071423" android:strokeWidth="1.25" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M47.7,74.9 H52.6 M50.15,74.9 V79.55 M55.5,74.9 L58.1,79.55 L60.7,74.9"/>
+</vector>

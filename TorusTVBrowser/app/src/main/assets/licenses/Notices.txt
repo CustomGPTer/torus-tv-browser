@@ -1,0 +1,20 @@
+Torus TV Browser
+Developed by Jonathan Jackson ©
+
+Torus code, brand artwork and user interface were created for this project. Reference browser interfaces were benchmarked independently. Browser rendering is provided by the operating system's Android System WebView.
+
+Libraries shipped or resolved in the release runtime graph:
+  Kotlin standard library 2.0.21 (JetBrains) — Apache License 2.0
+  JetBrains Annotations 13.0 — Apache License 2.0
+  AndroidX WebKit 1.13.0 — Apache License 2.0
+  AndroidX Annotation and Annotation JVM 1.8.1 — Apache License 2.0
+  AndroidX Annotation Experimental 1.4.1 — Apache License 2.0
+  AndroidX Core 1.1.0 — Apache License 2.0
+  AndroidX Lifecycle Runtime and Lifecycle Common 2.0.0 — Apache License 2.0
+  AndroidX Arch Core Common 2.0.0 — Apache License 2.0
+  AndroidX VersionedParcelable 1.1.0 — Apache License 2.0
+  AndroidX Collection 1.0.0 — Apache License 2.0
+  JSpecify 1.0.0 — Apache License 2.0
+  ZXing Core 3.5.3 — Apache License 2.0
+
+Unicode 17.0 Indic_Conjunct_Break data: Unicode License v3 (Unicode-3.0).

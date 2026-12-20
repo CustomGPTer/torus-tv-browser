@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Torus TV Browser</string>
+    <style name="TorusTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:windowBackground">#091120</item>
+        <item name="android:colorPrimary">#101A2F</item>
+        <item name="android:colorAccent">#7BB9FF</item>
+        <item name="android:statusBarColor">#091120</item>
+        <item name="android:navigationBarColor">#101A2F</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+</resources>
