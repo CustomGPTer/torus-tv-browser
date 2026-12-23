@@ -666,6 +666,14 @@ internal class MainActivity : Activity() {
      * "Update now" and "Later". It shows once each time the browser is opened, so Later (or Back) keeps it away
      * until the next time. It never covers a web page, a video or another panel.
      */
+    /** Left open on its home screen: look for a new version again every hour. */
+    private val hourlyUpdateCheck: Runnable = object : Runnable {
+        override fun run() {
+            if (visible && !isFinishing && !pageVisible && videoLayer == null && store.autoUpdate) applicationContext.let { app -> Thread { SelfUpdate.check(app, fetch = true) }.apply { name = "torus-update"; start() } }
+            root.postDelayed(this, 3_600_000L)
+        }
+    }
+
     private fun maybeShowUpdatePopup(delayMs: Long = 1_500L) {
         val v = SelfUpdate.waiting() ?: return
         if (popupShownFor == v) return
@@ -774,17 +782,21 @@ internal class MainActivity : Activity() {
             waitingForInstallPermission = false
             if (SelfUpdate.allowed(this)) startUpdate()
         } else if (store.autoUpdate) {
-            if (System.currentTimeMillis() - store.lastUpdateCheck > 60 * 60 * 1000L)
+            // Every time the browser is opened (calls a few seconds apart count as one).
+            if (System.currentTimeMillis() - store.lastUpdateCheck > 10_000L)
                 Thread { SelfUpdate.check(app, fetch = true) }.apply { name = "torus-update"; start() }
             if (!store.askedInstallPermission && !SelfUpdate.allowed(this))
                 root.postDelayed({ if (visible && !isFinishing && !store.askedInstallPermission) askInstallPermission(then = false) }, 2_600L)
         }
         tabs.firstNotNullOfOrNull { it.view }?.resumeTimers()
         if (pageVisible) tabs.getOrNull(index)?.view?.onResume()
+        root.removeCallbacks(hourlyUpdateCheck)
+        root.postDelayed(hourlyUpdateCheck, 3_600_000L)
     }
 
     override fun onStop() {
         visible = false
+        root.removeCallbacks(hourlyUpdateCheck)
         if (!isChangingConfigurations) popupShownFor = null
         if (current === this) SelfUpdate.listener = null
         pauseActive()
