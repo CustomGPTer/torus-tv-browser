@@ -1,8 +1,8 @@
-Torus TV Browser 1.0.9
+Torus TV Browser 1.0.10: the browser now tells you when an update is ready.
 
-New
-- Torus TV Browser is now open source under the GNU GPL version 3. Anyone can read the code, check what it does and build it themselves: github.com/CustomGPTer/torus-tv-browser
-- About has an "Open source (GPL-3.0)" button that opens the source code and licence, and a credit line.
-- Each release is now checked automatically against the published source, file for file.
+- When a new version is out on torusapps.com, a box comes up by itself on the home screen with Update now and Later.
+- Update now downloads the new version from torusapps.com, checks it is genuine and installs it. Your bookmarks, tabs and settings stay.
+- Later asks again the next time the browser is opened. The box never covers a web page or a video.
+- With automatic updates on, the browser now looks for updates each time it is opened (at most once an hour).
 
-Nothing else has changed. Install over your current Torus TV Browser to keep everything.
+Installs over the earlier version and keeps everything.
