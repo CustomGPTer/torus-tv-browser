@@ -1,8 +1,6 @@
-Torus TV Browser 1.0.10: the browser now tells you when an update is ready.
+Torus TV Browser 1.0.11: looks for updates every time it is opened, and every hour while it is left open.
 
-- When a new version is out on torusapps.com, a box comes up by itself on the home screen with Update now and Later.
-- Update now downloads the new version from torusapps.com, checks it is genuine and installs it. Your bookmarks, tabs and settings stay.
-- Later asks again the next time the browser is opened. The box never covers a web page or a video.
-- With automatic updates on, the browser now looks for updates each time it is opened (at most once an hour).
+- The browser looks for a new version every time it is opened, instead of at most once an hour.
+- While it is left open on its home screen it looks again every hour, so the update box comes up without having to reopen the app. It still never covers a web page or video.
 
 Installs over the earlier version and keeps everything.
