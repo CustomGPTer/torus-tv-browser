@@ -88,6 +88,10 @@ internal class MainActivity : Activity() {
     private var insetTop = 0
     private var pageError: View? = null
     private var remoteMode = RemoteMode.TOOLBAR
+    /** How the remote moved around the last page (links or pointer), kept for the next one. */
+    private var pageMode = RemoteMode.LINKS
+    /** The site last named on screen, so it is shown once for each new site while the buttons are hidden. */
+    private var namedSite: String? = null
     private val remote by lazy { RemotePage(this) }
     val files by lazy { BrowserFiles(this) }
     val io = Executors.newSingleThreadExecutor()
@@ -383,7 +387,9 @@ internal class MainActivity : Activity() {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         pageProgress = progress
-        dock.addView(progress, LinearLayout.LayoutParams(-1, dp(3)))
+        // On a TV the buttons are hidden while a page is in use, so the loading line sits on the page itself.
+        if (isTv) body.addView(progress, FrameLayout.LayoutParams(-1, dp(3), Gravity.BOTTOM))
+        else dock.addView(progress, LinearLayout.LayoutParams(-1, dp(3)))
         val buttons = row().apply { setPadding(dp(if (wide) 24 else 3), dp(2), dp(if (wide) 24 else 3), dp(5)) }
         previousButton = browserButton(buttons, "Back", Symbol.BACK) { if (!active.back()) showHome() }
         nextButton = browserButton(buttons, "Forward", Symbol.NEXT) { active.forward() }
@@ -393,8 +399,9 @@ internal class MainActivity : Activity() {
             browserButton(buttons, "Pointer", Symbol.POINT) { focusPage(RemoteMode.POINTER) }
         } else browserButton(buttons, "Home", Symbol.HOME) { showHome() }
         if (wide) browserButton(buttons, "Favourite", Symbol.STAR) { saveCurrent() }
-        browserButton(buttons, "Fullscreen", Symbol.FULL) { toggleFullscreen() }
-        browserButton(buttons, "Browser menu", Symbol.MORE) { browserPanel() }
+        // A page already fills the screen on a TV.
+        if (!isTv) browserButton(buttons, "Fullscreen", Symbol.FULL) { toggleFullscreen() }
+        browserButton(buttons, "Menu", Symbol.MORE) { browserPanel() }
         dock.addView(buttons, LinearLayout.LayoutParams(-1, -2))
         pageChanged(active)
     }
@@ -436,6 +443,23 @@ internal class MainActivity : Activity() {
         pageProgress?.progress = tab.progress
         previousButton?.isEnabled = true
         nextButton?.isEnabled = tab.canForward()
+    }
+
+    /** A page has come up. With the buttons hidden, name each new site once and say how to get them back. */
+    fun pageShown(tab: BrowserTab) {
+        if (!isTv || !isTabVisible(tab) || remoteMode == RemoteMode.TOOLBAR || videoLayer != null) return
+        val site = Address.host(tab.url)
+        if (site.isBlank() || site == namedSite) return
+        namedSite = site
+        message((if (tab.url?.startsWith("http://") == true) "Unsecured HTTP  ·  " else "") + "$site  ·  Press Back for the browser buttons")
+    }
+
+    /** A page has finished loading: start the remote on something, unless the page already has. */
+    fun pageReady(tab: BrowserTab) {
+        val web = tab.view ?: return
+        if (!isTv || !isTabVisible(tab)) return
+        holdPageFocus()
+        if (canDispatchRemote(tab, web, RemoteMode.LINKS)) remote.initialLinkFocus(web)
     }
 
     fun clearPageError(tab: BrowserTab) {
@@ -564,17 +588,15 @@ internal class MainActivity : Activity() {
         val engine = runCatching { tab.prepare(url, history) }.getOrElse {
             tab.url = url
             tab.failure = "Android System WebView could not start. Update it through the device settings and retry."
-            if (tab === active) { pageVisible = true; render() }
+            if (tab === active) { pageVisible = true; render(); if (isTv) focusToolbar() }
             return
         }
         tab.touchedAt = System.currentTimeMillis()
         if (tab === active) {
             pageVisible = true
             render()
-            if (isTv) {
-                if (remoteMode != RemoteMode.TOOLBAR) focusPage(remoteMode)
-                else addressControl?.requestFocus()
-            }
+            namedSite = null
+            if (isTv) enterPage()
         }
         engine.loadUrl(url)
         trimTabs()
@@ -620,7 +642,7 @@ internal class MainActivity : Activity() {
             openTabAddress(active, target, true)
         } else {
             render()
-            addressControl?.requestFocus()
+            if (isTv && pageVisible) enterPage() else addressControl?.requestFocus()
         }
         trimTabs()
     }
@@ -875,12 +897,19 @@ internal class MainActivity : Activity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val code = event.keyCode
+        holdPageFocus()
         if (event.action == KeyEvent.ACTION_DOWN) {
             if (code == KeyEvent.KEYCODE_MENU && pageVisible) {
                 if (event.repeatCount == 0) browserPanel()
                 return true
             }
             if (code == KeyEvent.KEYCODE_ESCAPE && pageVisible) { onBackPressed(); return true }
+            // Up from the top row of buttons goes back to the page.
+            if (isTv && code == KeyEvent.KEYCODE_DPAD_UP && pageVisible && videoLayer == null && remoteMode == RemoteMode.TOOLBAR &&
+                active.failure == null && currentFocus.let { it != null && (it === addressControl || it === tabsButton) }) {
+                enterPage()
+                return true
+            }
             if (pageVisible && remote.isMediaKey(code)) {
                 if (videoLayer != null && super.dispatchKeyEvent(event)) return true
                 val fallback = KeyEvent(event)
@@ -907,7 +936,7 @@ internal class MainActivity : Activity() {
             videoLayer != null -> hideVideo()
             immersivePage -> { toggleFullscreen() }
             remoteMode != RemoteMode.TOOLBAR -> focusToolbar()
-            pageVisible && active.back() -> Unit
+            pageVisible && active.back() -> if (isTv && pageVisible) enterPage()
             pageVisible -> showHome()
             else -> endSession(exit = true)
         }
@@ -918,14 +947,35 @@ internal class MainActivity : Activity() {
         if (active.failure != null) return
         remote.cancelLinkAction()
         remoteMode = mode
+        pageMode = mode
+        syncDock()
         remote.cursor.visibility = if (mode == RemoteMode.POINTER) View.VISIBLE else View.GONE
         web.requestFocus()
         if (mode == RemoteMode.LINKS) remote.initialLinkFocus(web)
     }
 
+    /** On a TV: give the page the whole screen. Back brings the browser buttons up again. */
+    private fun enterPage() {
+        if (active.view != null && active.failure == null) focusPage(pageMode) else focusToolbar()
+    }
+
+    /** With the buttons hidden there is nothing else on screen to select, so the remote must always be on the page. */
+    private fun holdPageFocus() {
+        val web = active.view ?: return
+        if (isTv && pageVisible && remoteMode != RemoteMode.TOOLBAR && videoLayer == null && active.failure == null && currentFocus == null) web.requestFocus()
+    }
+
+    /** The browser buttons are hidden in fullscreen and, on a TV, while the remote is on the page. */
+    private fun syncDock() {
+        if (videoLayer != null) return
+        val hidden = immersivePage || isTv && pageVisible && remoteMode != RemoteMode.TOOLBAR
+        dockHolder.visibility = if (hidden) View.GONE else View.VISIBLE
+    }
+
     private fun focusToolbar() {
         remote.leavePage(active.view)
         remoteMode = RemoteMode.TOOLBAR
+        syncDock()
         remote.cursor.visibility = View.GONE
         addressControl?.requestFocus()
     }
@@ -937,8 +987,7 @@ internal class MainActivity : Activity() {
         applyFullscreen(immersivePage)
         applyInsets()
         if (immersivePage) {
-            if (isTv) focusPage(RemoteMode.LINKS)
-            message(if (isTv) "Press Back to show browser controls" else "Use Back to show browser controls")
+            message("Use Back to show browser controls")
         } else focusToolbar()
     }
 
@@ -965,7 +1014,8 @@ internal class MainActivity : Activity() {
         callback?.onCustomViewHidden()
         dockHolder.visibility = if (hidDockForVideo) View.GONE else View.VISIBLE
         applyFullscreen(immersivePage)
-        if (!immersivePage && isTv) focusToolbar()
+        syncDock()
+        if (isTv) { if (pageVisible) enterPage() else focusToolbar() }
     }
 
     private fun applyFullscreen(fullscreen: Boolean) {

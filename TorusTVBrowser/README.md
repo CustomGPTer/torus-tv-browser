@@ -11,9 +11,9 @@ Run `./gradlew assembleRelease :app:testReleaseUnitTest` from this directory. Th
 ## Source
 
 - `MainActivity.kt`, `BrowserUi.kt` and `Panels.kt` contain the screen layouts, opening animation, navigation and controls.
-- `BrowserTab.kt`, `RemotePage.kt` and `Address.kt` implement browsing, URL validation and remote interaction.
+- `BrowserTab.kt`, `RemotePage.kt` and `Address.kt` implement browsing, URL validation and remote interaction. On a TV a page has the whole screen and Back brings the browser buttons up. torusapps.com alone is told it is on a TV (`window.__torusTV`) and moves the selection itself (`window.torusRemote`).
 - `SiteData.kt` and `BrowserStore.kt` implement site profiles, session cleanup, request filtering and local user settings.
 - `Transfers.kt`, `BrowserFiles.kt` and `BookmarkFile.kt` implement QR codes and confirmed file actions.
-- `SelfUpdate.kt`, `UpdateUi.kt`, `ApkSigner.kt` and `Ed25519Verify.java` let the browser update itself from the signed torusapps.com catalogue: twice-daily check, download, size/SHA-256/signing-key checks, and install through Android's package installer.
+- `SelfUpdate.kt`, `UpdateUi.kt`, `ApkSigner.kt` and `Ed25519Verify.java` let the browser update itself from the signed torusapps.com catalogue: a check when the browser is opened, hourly on its home screen and twice a day, download, size/SHA-256/signing-key checks, and install through Android's package installer.
 
 Developed by Jonathan Jackson ©

@@ -21,6 +21,8 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.net.Uri
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 
 internal class BrowserTab(val activity: MainActivity) {
     var url: String? = null
@@ -272,6 +274,13 @@ internal class BrowserTab(val activity: MainActivity) {
         }
         web.webViewClient = client(chosenProfile)
         web.webChromeClient = chrome()
+        // This browser asks for desktop pages on a TV. Tell torusapps.com, and no other site, that it is on a TV,
+        // so it shows its own TV layout.
+        if (activity.isTv) runCatching {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                WebViewCompat.addDocumentStartJavaScript(web, "window.__torusTV=1;", setOf(TORUS_ORIGIN))
+            }
+        }
         web.setDownloadListener { address, userAgent, disposition, mime, length ->
             val destination = Address.validated(address)
             if (view === web && nativeMove == null && destination != null &&
@@ -441,6 +450,7 @@ internal class BrowserTab(val activity: MainActivity) {
                 web.post { if (view === web && url == safe) web.scrollTo(restore.x, restore.y) }
             }
             activity.pageChanged(this@BrowserTab)
+            activity.pageShown(this@BrowserTab)
         }
 
         override fun doUpdateVisitedHistory(web: WebView, raw: String, reload: Boolean) {
@@ -467,6 +477,7 @@ internal class BrowserTab(val activity: MainActivity) {
             if (pendingTarget != null && Address.validated(web.url) == safe) committed(web, safe)
             if (!activity.isTabVisible(this@BrowserTab)) activity.pauseVideo(web)
             activity.pageChanged(this@BrowserTab)
+            activity.pageReady(this@BrowserTab)
         }
 
         override fun onReceivedError(web: WebView, request: WebResourceRequest, error: WebResourceError) {

@@ -56,7 +56,7 @@ internal class RemotePage(private val activity: MainActivity) {
 
     fun initialLinkFocus(web: WebView) {
         cancelLinkAction()
-        web.evaluateJavascript("${LINK_FUNCTION}(0,1,false)", null)
+        web.evaluateJavascript("${PAGE_FUNCTION}(0,0,false)", null)
     }
 
     fun dispatch(event: KeyEvent, mode: RemoteMode): Boolean {
@@ -83,7 +83,7 @@ internal class RemotePage(private val activity: MainActivity) {
             val revision = tab.navigationRevision
             val command = ++linkCommand
             val sentAt = SystemClock.uptimeMillis()
-            web.evaluateJavascript("${LINK_FUNCTION}(0,0,true)") { raw ->
+            web.evaluateJavascript("${PAGE_FUNCTION}(0,0,true)") { raw ->
                 if (command != linkCommand || tab.navigationRevision != revision ||
                     !activity.canDispatchRemote(tab, web, RemoteMode.LINKS) || SystemClock.uptimeMillis() - sentAt > 800L) {
                     return@evaluateJavascript
@@ -116,7 +116,7 @@ internal class RemotePage(private val activity: MainActivity) {
             x = nextX.coerceIn(.035f, .965f)
             y = nextY.coerceIn(.05f, .95f)
             cursor.invalidate()
-        } else web.evaluateJavascript("${LINK_FUNCTION}($dx,$dy,false)", null)
+        } else web.evaluateJavascript("${PAGE_FUNCTION}($dx,$dy,false)", null)
         return true
     }
 
@@ -608,6 +608,20 @@ internal class RemotePage(private val activity: MainActivity) {
   if(!best){if(!activate)scrollAt(current||focused(document));return null;}
   select(best);
   return activate?activation(best):null;
+})"""
+        /**
+         * torusapps.com has its own remote control for TVs (window.torusRemote), so on that site the arrows go to it
+         * and the two always agree on what is selected. Every other site uses the link picker above.
+         */
+        private val PAGE_FUNCTION = """(function(dx,dy,activate){
+  const pick=${LINK_FUNCTION};
+  if(location.origin!=='$TORUS_ORIGIN'||typeof window.torusRemote!=='function'||
+    !document.documentElement.classList.contains('tv'))return pick(dx,dy,activate);
+  const state=window.__torusSpatial||(window.__torusSpatial={});
+  if(state.selected){state.selected.removeAttribute('data-torus-focus');state.selected=null;}
+  if(activate||state.editing&&dx)return pick(dx,dy,activate);
+  if(state.guard)state.guard();
+  return window.torusRemote(dx,dy)?null:pick(dx,dy,false);
 })"""
     }
 }

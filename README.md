@@ -37,6 +37,7 @@ Torus TV Browser is a private web browser for Android TV that also works on phon
 
 ### Made for the TV
 
+- **Pages fill the screen:** The browser buttons stay out of the way while you read. Press Back to bring them up.
 - **Pointer mode:** Move a cursor around the page with the D-pad. Hold OK over a link to see its actions.
 - **Link picking:** Step from link to link and control to control without a pointer.
 - **Remote and keyboard controls:** Zoom, scroll, back and find on the page, all from the remote.

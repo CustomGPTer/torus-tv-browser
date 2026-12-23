@@ -8,7 +8,8 @@ import java.net.URI
 import java.net.URLEncoder
 import java.time.Duration
 
-internal const val HOME_SITE = "https://torusapps.com/"
+internal const val TORUS_ORIGIN = "https://torusapps.com"
+internal const val HOME_SITE = "$TORUS_ORIGIN/"
 internal const val PRODUCT_SITE = "${HOME_SITE}torus-tv-browser/"
 internal const val CONTACT = "mailto:hello@torusapps.com"
 internal const val BRAND_NAME = "Torus TV Browser"

@@ -502,7 +502,8 @@ internal fun MainActivity.localPrivacyPanel() {
         text("Torus stores settings and favourites on this device. Browsing history is off by default. If enabled, older visits are removed when Torus starts or reads history.")
         text("Sites you open and the search provider you choose receive your connections and searches. Torus has no account, ads, analytics or crash reporting.")
         text("Safe Browsing is off by default. If you enable it, Android System WebView may send site information to its Safe Browsing provider for reputation checks. Torus’s own tracker blocking works independently.")
-        text("Updates: twice a day, unless you switch it off, the browser downloads the public signed app list from torusapps.com and, when there is a new version, the new app file. Nothing about you, your TV or what you browse is sent.")
+        text("On a TV, the browser tells torusapps.com, and no other site, that it is running on a TV, so that site can show its TV layout.")
+        text("Updates: when it is opened, every hour while its home screen is showing and twice a day, unless you switch it off, the browser downloads the public signed app list from torusapps.com and, when there is a new version, the new app file. Nothing about you, your TV or what you browse is sent.")
         text("End session closes tabs and starts temporary website data cleanup. Remembered sign-ins remain only for the sites you enable. You can remove those in Settings.")
         action("Torus Apps privacy page", Symbol.LINK) { openUserAddress(SITE_PRIVACY_GENERAL) }
         action("Email Torus Apps", Symbol.LINK) { confirmExternal(CONTACT) }
@@ -513,7 +514,8 @@ internal fun MainActivity.helpPanel() =
     panel("Remote and keyboard controls") {
         text("On TV, use Page links to move between controls. Press OK to open a link or edit a field. Press Up or Down to leave a field. Use Pointer for embedded players and controls the page-link mode cannot reach.")
         text("In Pointer mode, hold OK over a link and release to open its actions.")
-        text("Press Back to leave fullscreen or return to the browser controls. A second Back goes to the previous page or Home.")
+        text(if (isTv) "Web pages fill the screen. Press Back to bring up the browser buttons, then Up to return to the page, or Back again for the previous page or Home."
+            else "Press Back to leave fullscreen or return to the browser controls. A second Back goes to the previous page or Home.")
         text("On a physical keyboard, Ctrl+L opens the address bar, Ctrl+T opens a tab and Ctrl+F finds text on a page.")
         text("Use Play/Pause and Fast-forward/Rewind with supported web video. Some embedded players handle remote keys themselves.")
         action("Done", Symbol.CHECK, primary = true) {}
