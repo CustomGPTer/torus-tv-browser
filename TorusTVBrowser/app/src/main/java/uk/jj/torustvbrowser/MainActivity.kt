@@ -97,6 +97,8 @@ internal class MainActivity : Activity() {
     var checkWanted = false
     var waitingForInstallPermission = false
     private var shownUpdate: String? = null
+    /** The version the update box has been shown for since the browser was last opened (Later lasts until the next open). */
+    private var popupShownFor: String? = null
     val wide get() = isTv || resources.configuration.screenWidthDp >= 720
     val spacing get() = dp(if (wide) 40 else 18)
 
@@ -218,6 +220,7 @@ internal class MainActivity : Activity() {
             addressControl?.requestFocus()
             if (animated) layer.animate().alpha(0f).setDuration(160).withEndAction { root.removeView(layer) }
             else root.removeView(layer)
+            maybeShowUpdatePopup()
         }, if (animated) 1_840L else 2_000L)
     }
 
@@ -655,6 +658,28 @@ internal class MainActivity : Activity() {
         remote.cursor.visibility = View.GONE
         render()
         addressControl?.requestFocus()
+        maybeShowUpdatePopup()
+    }
+
+    /**
+     * The update box: when torusapps.com has a newer browser, it comes up by itself on the home screen with
+     * "Update now" and "Later". It shows once each time the browser is opened, so Later (or Back) keeps it away
+     * until the next time. It never covers a web page, a video or another panel.
+     */
+    private fun maybeShowUpdatePopup(delayMs: Long = 1_500L) {
+        val v = SelfUpdate.waiting() ?: return
+        if (popupShownFor == v) return
+        fun quiet() = visible && !isFinishing && !pageVisible && videoLayer == null && shell.visibility == View.VISIBLE &&
+            Panel.openCount == 0 && SelfUpdate.state.phase != SelfUpdate.Phase.DOWNLOADING && SelfUpdate.state.phase != SelfUpdate.Phase.INSTALLING
+        if (!quiet()) return
+        root.postDelayed({
+            if (popupShownFor == v || SelfUpdate.waiting() != v || !quiet()) return@postDelayed
+            popupShownFor = v
+            panel("Torus TV Browser $v is ready", "A new version is out on torusapps.com. It takes about a minute, and your bookmarks, tabs and settings stay.") {
+                action("Update now", Symbol.DOWNLOAD, primary = true) { startUpdate() }
+                action("Later", Symbol.CLOSE) {}
+            }
+        }, delayMs)
     }
 
     fun rebuildHome() {
@@ -749,7 +774,7 @@ internal class MainActivity : Activity() {
             waitingForInstallPermission = false
             if (SelfUpdate.allowed(this)) startUpdate()
         } else if (store.autoUpdate) {
-            if (System.currentTimeMillis() - store.lastUpdateCheck > 6 * 60 * 60 * 1000L)
+            if (System.currentTimeMillis() - store.lastUpdateCheck > 60 * 60 * 1000L)
                 Thread { SelfUpdate.check(app, fetch = true) }.apply { name = "torus-update"; start() }
             if (!store.askedInstallPermission && !SelfUpdate.allowed(this))
                 root.postDelayed({ if (visible && !isFinishing && !store.askedInstallPermission) askInstallPermission(then = false) }, 2_600L)
@@ -760,6 +785,7 @@ internal class MainActivity : Activity() {
 
     override fun onStop() {
         visible = false
+        if (!isChangingConfigurations) popupShownFor = null
         if (current === this) SelfUpdate.listener = null
         pauseActive()
         tabs.firstNotNullOfOrNull { it.view }?.pauseTimers()
@@ -796,6 +822,7 @@ internal class MainActivity : Activity() {
             rebuildHome()
             if (updatePanel != null) updatesPanel()
         }
+        maybeShowUpdatePopup()
         when (s.phase) {
             SelfUpdate.Phase.READY -> if (updateWanted && visible) installNow()
             SelfUpdate.Phase.FAILED -> if (updateWanted || checkWanted) {

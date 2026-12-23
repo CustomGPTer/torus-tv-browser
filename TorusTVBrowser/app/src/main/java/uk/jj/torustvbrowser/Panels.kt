@@ -131,7 +131,9 @@ internal class Panel(val host: MainActivity, title: String, detail: String, priv
     fun show() {
         if (host.isFinishing || host.isDestroyed) return
         val original = host.currentFocus
+        openCount++
         dialog.setOnDismissListener {
+            openCount = (openCount - 1).coerceAtLeast(0)
             afterDismiss()
             original?.post { if (original.isShown) original.requestFocus() }
         }
@@ -160,6 +162,11 @@ internal class Panel(val host: MainActivity, title: String, detail: String, priv
     }
 
     fun dismiss() = dialog.dismiss()
+
+    companion object {
+        /** How many panels are on screen, so the update box never opens over another one. */
+        @Volatile var openCount = 0
+    }
 }
 
 internal fun MainActivity.panel(title: String, detail: String = "", keyboard: Boolean = false, body: Panel.() -> Unit) =
