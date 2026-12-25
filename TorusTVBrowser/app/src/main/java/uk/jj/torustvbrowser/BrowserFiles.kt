@@ -61,7 +61,7 @@ internal class BrowserFiles(private val activity: MainActivity) {
 
     private fun launch(intent: Intent, mode: Int): Boolean {
         if (hasPending) {
-            activity.message("Finish the current file action first.")
+            activity.message(Str.t(R.string.finish_the_current_file_action_first))
             return false
         }
         pendingMode = mode
@@ -73,12 +73,12 @@ internal class BrowserFiles(private val activity: MainActivity) {
         } catch (_: ActivityNotFoundException) {
             pendingMode = 0
             pendingCode = 0
-            activity.message("This device has no compatible document picker.")
+            activity.message(Str.t(R.string.this_device_has_no_compatible_document))
             false
         } catch (_: SecurityException) {
             pendingMode = 0
             pendingCode = 0
-            activity.message("Android could not open this document picker.")
+            activity.message(Str.t(R.string.android_could_not_open_this_document))
             false
         }
     }
@@ -86,8 +86,8 @@ internal class BrowserFiles(private val activity: MainActivity) {
     fun save(request: DownloadRequest, inDownloads: Boolean = false) {
         if (inDownloads) {
             val uri = createPublicFile(request.name, request.mime) ?: return
-            activity.message("Downloading ${request.name}")
-            write(uri, "Saved in Downloads", true) { Transfers.download(request, activity.contentResolver, uri) }
+            activity.message(Str.f(R.string.downloading, request.name))
+            write(uri, Str.t(R.string.saved_in_downloads), true) { Transfers.download(request, activity.contentResolver, uri) }
         } else {
             val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).apply {
                 type = request.mime
@@ -99,7 +99,7 @@ internal class BrowserFiles(private val activity: MainActivity) {
 
     private fun createPublicFile(name: String, mime: String): Uri? {
         if (hasPending) {
-            activity.message("Finish the current file action first.")
+            activity.message(Str.t(R.string.finish_the_current_file_action_first))
             return null
         }
         val values = ContentValues().apply {
@@ -108,7 +108,7 @@ internal class BrowserFiles(private val activity: MainActivity) {
             put(MediaStore.Downloads.IS_PENDING, 1)
         }
         return runCatching { activity.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) }
-            .getOrNull().also { if (it == null) activity.message("Downloads storage is unavailable.") }
+            .getOrNull().also { if (it == null) activity.message(Str.t(R.string.downloads_storage_is_unavailable)) }
     }
 
     fun pick(view: WebView, document: BrowserTab.UploadDocument, callback: ValueCallback<Array<Uri>>, params: WebChromeClient.FileChooserParams) {
@@ -174,7 +174,7 @@ internal class BrowserFiles(private val activity: MainActivity) {
                 val live = activity.active
                 val result = if (activity.isTabVisible(live) && live.view === request.view &&
                     live.uploadDocument(request.view) == request.document) acceptedDocuments(status, data) else null
-                if (status == Activity.RESULT_OK && result == null) activity.message("The file selection could not be verified.")
+                if (status == Activity.RESULT_OK && result == null) activity.message(Str.t(R.string.the_file_selection_could_not_be))
                 request.callback.onReceiveValue(result)
             }
             return true
@@ -187,8 +187,8 @@ internal class BrowserFiles(private val activity: MainActivity) {
             mode == IMPORT -> readFavourites(uri)
             mode == EXPORT -> writeFavourites(uri, false)
             request != null -> {
-                activity.message("Downloading ${request.name}")
-                write(uri, "Download complete", false) { job ->
+                activity.message(Str.f(R.string.downloading, request.name))
+                write(uri, Str.t(R.string.download_complete), false) { job ->
                     val staged = File.createTempFile("torus-download-", ".part", activity.cacheDir)
                     try {
                         Transfers.download(request) { staged.outputStream() }
@@ -239,23 +239,24 @@ internal class BrowserFiles(private val activity: MainActivity) {
                 readOperation = null
                 result.onSuccess { bookmarks ->
                     if (activity.store.favourites() != initialFavourites) {
-                        activity.message("Favourites changed. Import the file again to review how many will fit.")
+                        activity.message(Str.t(R.string.favourites_changed_import_the_file_again))
                         return@onSuccess
                     }
                     val plan = bookmarks.plan(activity.store.favourites())
                     when {
                         plan.additions.isEmpty() -> activity.message(if (plan.skipped > 0)
-                            "Favourites are full. No bookmarks were imported." else "No new favourites to import.")
+                            Str.t(R.string.favourites_are_full_no_bookmarks_were) else Str.t(R.string.no_new_favourites_to_import))
                         plan.skipped == 0 -> commitFavourites(initialFavourites, plan, generation)
-                        else -> activity.panel("Import some favourites?",
-                            "There is room to add ${plan.additions.size} bookmarks. ${plan.skipped} unique bookmarks would be skipped.") {
-                            action("Cancel", Symbol.CLOSE, primary = true) {}
-                            action("Import ${plan.additions.size}", Symbol.CHECK) {
+                        else -> activity.panel(Str.t(R.string.import_some_favourites),
+                            Str.f(R.string.two_sentences, Str.n(R.plurals.there_is_room_to_add, plan.additions.size),
+                                Str.n(R.plurals.unique_bookmarks_would_be_skipped, plan.skipped))) {
+                            action(Str.t(R.string.cancel), Symbol.CLOSE, primary = true) {}
+                            action(Str.f(R.string.t_import, plan.additions.size), Symbol.CHECK) {
                                 commitFavourites(initialFavourites, plan, generation)
                             }
                         }
                     }
-                }.onFailure { activity.message(it.message ?: "Could not import favourites.") }
+                }.onFailure { activity.message(it.message?.let(Words::known) ?: Str.t(R.string.could_not_import_favourites)) }
             }
         }
     }
@@ -263,17 +264,17 @@ internal class BrowserFiles(private val activity: MainActivity) {
     private fun commitFavourites(existing: List<Favourite>, plan: BookmarkFile.ImportPlan, generation: Long) {
         if (generation != session) return
         if (activity.store.favourites() != existing) {
-            activity.message("Favourites changed. Import the file again to review how many will fit.")
+            activity.message(Str.t(R.string.favourites_changed_import_the_file_again))
             return
         }
         activity.store.saveFavourites(existing + plan.additions)
         activity.rebuildHome()
-        activity.message("Imported ${plan.additions.size} favourites.")
+        activity.message(Str.n(R.plurals.imported_favourites, plan.additions.size))
     }
 
     private fun writeFavourites(uri: Uri, publish: Boolean) {
         val items = activity.store.favourites()
-        write(uri, if (publish) "Favourites exported to Downloads" else "Favourites exported", publish) { job ->
+        write(uri, if (publish) Str.t(R.string.favourites_exported_to_downloads) else Str.t(R.string.favourites_exported), publish) { job ->
             val bytes = BookmarkFile.export(items)
             job.checkActive()
             val output = activity.contentResolver.openOutputStream(uri, "wt") ?: error("Could not open the selected location.")
@@ -306,8 +307,8 @@ internal class BrowserFiles(private val activity: MainActivity) {
                     afterWrite = null
                     val result = when {
                         failure == null -> success
-                        !removed -> "Save failed. The storage provider could not remove the incomplete file."
-                        else -> failure.message ?: "Could not save the file."
+                        !removed -> Str.t(R.string.save_failed_the_storage_provider_could)
+                        else -> failure.message?.let(Words::known) ?: Str.t(R.string.could_not_save_the_file)
                     }
                     activity.message(result)
                     continuation?.invoke()

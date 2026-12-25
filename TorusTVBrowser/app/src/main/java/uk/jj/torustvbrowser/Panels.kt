@@ -53,7 +53,7 @@ internal class Panel(val host: MainActivity, title: String, detail: String, priv
         header.addView(host.label(title, if (host.wide) 28 else 23, weight = true).apply {
             isAccessibilityHeading = true
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(host.control("Close", Symbol.CLOSE, small = true, text = false) { dialog.dismiss() },
+        header.addView(host.control(Str.t(R.string.close), Symbol.CLOSE, small = true, text = false) { dialog.dismiss() },
             LinearLayout.LayoutParams(host.dp(48), host.dp(48)).apply { marginStart = host.dp(7) })
         frame.addView(header, LinearLayout.LayoutParams(-1, -2))
         if (detail.isNotBlank()) {
@@ -96,8 +96,8 @@ internal class Panel(val host: MainActivity, title: String, detail: String, priv
     }
 
     fun action(title: String, icon: Symbol? = null, primary: Boolean = false, close: Boolean = true,
-               onClick: () -> Unit): Control {
-        val button = host.control(title, icon, primary = primary) {
+               own: Boolean = false, onClick: () -> Unit): Control {
+        val button = host.control(title, icon, primary = primary, own = own) {
             if (close) dialog.dismiss()
             onClick()
         }.apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }
@@ -172,22 +172,24 @@ internal class Panel(val host: MainActivity, title: String, detail: String, priv
 internal fun MainActivity.panel(title: String, detail: String = "", keyboard: Boolean = false, body: Panel.() -> Unit) =
     Panel(this, title, detail, keyboard).also { it.body(); it.show() }
 
-internal fun MainActivity.showMessagePanel(title: String, detail: String, action: String = "Done", onDone: () -> Unit = {}) {
+internal fun MainActivity.showMessagePanel(title: String, detail: String, action: String = Str.t(R.string.done), onDone: () -> Unit = {}) {
     panel(title, detail) { this.action(action, Symbol.CHECK, primary = true, onClick = onDone) }
 }
 
+private const val PASTE = "Paste"
+
 internal fun MainActivity.location(current: String? = null) {
     val keyboardType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-    panel("Address bar", keyboard = true) {
-        val input = field("Search or enter a web address", current, keyboardType, maxLength = MAX_WEB_URL, ime = EditorInfo.IME_ACTION_GO)
+    panel(Str.t(R.string.address_bar), keyboard = true) {
+        val input = field(Str.t(R.string.search_or_enter_a_web_address), current, keyboardType, maxLength = MAX_WEB_URL, ime = EditorInfo.IME_ACTION_GO)
         initialFocus = input
         if (current != null) input.selectAll()
         val shortcutScroll = HorizontalScrollView(this@location).apply { isHorizontalScrollBarEnabled = false }
         val shortcuts = row()
         shortcutScroll.addView(shortcuts, FrameLayout.LayoutParams(-2, -2))
-        for (value in listOf("https://", ".com", ".co.uk", ".org", "Paste")) {
-            val btn = control(value, small = true) {
-                val content = if (value == "Paste") paste() else value
+        for (value in listOf("https://", ".com", ".co.uk", ".org", PASTE)) {
+            val btn = control(if (value == PASTE) Str.t(R.string.paste) else value, small = true) {
+                val content = if (value == PASTE) paste() else value
                 if (!content.isNullOrEmpty()) {
                     val start = input.selectionStart.coerceAtLeast(0)
                     val end = input.selectionEnd.coerceAtLeast(0)
@@ -196,17 +198,17 @@ internal fun MainActivity.location(current: String? = null) {
                     } else input.text.replace(minOf(start, end), maxOf(start, end), content)
                     input.requestFocus()
                     input.setSelection(input.text.length)
-                } else message("No text to paste")
+                } else message(Str.t(R.string.no_text_to_paste))
             }
             shortcuts.addView(btn, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
         }
         add(shortcutScroll)
         val submit = {
             val value = input.text.toString()
-            if (value.isBlank()) input.error = "Enter an address or search"
+            if (value.isBlank()) input.error = Str.t(R.string.enter_an_address_or_search)
             else { dismiss(); openUserAddress(value) }
         }
-        action("Go", Symbol.SEARCH, primary = true, close = false, onClick = submit)
+        action(Str.t(R.string.go), Symbol.SEARCH, primary = true, close = false, onClick = submit)
         input.setOnEditorActionListener { _, action, key ->
             if (key == null && action == EditorInfo.IME_ACTION_GO) {
                 submit()
@@ -224,7 +226,7 @@ internal fun MainActivity.location(current: String? = null) {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                 matches.removeAllViews()
                 for (favourite in store.suggestions(s.toString())) {
-                    matches.addView(control(favourite.title, Symbol.STAR) {
+                    matches.addView(control(favourite.title, Symbol.STAR, own = true) {
                         dismiss(); openSavedAddress(favourite.url)
                     }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(5) })
                 }
@@ -235,35 +237,35 @@ internal fun MainActivity.location(current: String? = null) {
 }
 
 internal fun MainActivity.enginePanel(onChosen: (SearchEngine) -> Unit = {}) {
-    panel("Search engine", "Your queries are sent to the provider you select when you submit a search.") {
+    panel(Str.t(R.string.search_engine), Str.t(R.string.your_queries_are_sent_to_the)) {
         for (engine in SearchEngine.entries) {
-            action(engine.label + if (store.engine == engine) "  ·  Selected" else "", Symbol.SEARCH) {
+            action(if (store.engine == engine) Str.f(R.string.selected, engine.label) else engine.label, Symbol.SEARCH) {
                 store.engine = engine
                 onChosen(engine)
             }
         }
-        action("Choose later", Symbol.CLOSE) {}
+        action(Str.t(R.string.choose_later), Symbol.CLOSE) {}
     }
 }
 
 internal fun MainActivity.confirmHttp(url: String, proceed: () -> Unit) =
-    panel("Unsecured HTTP", "${Address.origin(url)} uses an unencrypted connection. Allow this page address for the session. Other people on the network may see or alter what it sends, including content loaded by the page.") {
-        action("Cancel", Symbol.CLOSE, primary = true) {}
-        action("Open HTTP site", Symbol.ALERT, onClick = proceed)
+    panel(Str.t(R.string.unsecured_http_2), Str.f(R.string.uses_an_unencrypted_connection_allow_this, Address.origin(url).toString())) {
+        action(Str.t(R.string.cancel), Symbol.CLOSE, primary = true) {}
+        action(Str.t(R.string.open_http_site), Symbol.ALERT, onClick = proceed)
     }
 
 internal fun MainActivity.confirmExternal(uri: String) {
     if (!Address.external(uri)) return
     val target = Uri.parse(uri)
     val label = target.schemeSpecificPart.substringBefore('?').take(140)
-    panel("Open another app?", label) {
-        action("Cancel", Symbol.CLOSE, primary = true) {}
-        action("Open", Symbol.LINK) {
+    panel(Str.t(R.string.open_another_app), label) {
+        action(Str.t(R.string.cancel), Symbol.CLOSE, primary = true) {}
+        action(Str.t(R.string.open), Symbol.LINK) {
             try {
                 val mode = if (target.scheme == "mailto") Intent.ACTION_SENDTO else Intent.ACTION_VIEW
                 startActivity(Intent(mode, target))
             } catch (_: ActivityNotFoundException) {
-                showMessagePanel("No compatible app", label, "Copy address") { copy("Address", label) }
+                showMessagePanel(Str.t(R.string.no_compatible_app), label, Str.t(R.string.copy_address)) { copy(Str.t(R.string.address), label) }
             }
         }
     }
@@ -279,11 +281,11 @@ internal fun MainActivity.confirmHttpAuth(tab: BrowserTab, handler: HttpAuthHand
     }
     val revision = tab.navigationRevision
     var resolved = false
-    val popup = panel("Site sign-in", "$origin · ${realm.take(100)}", keyboard = true) {
-        val user = field("Username", ime = EditorInfo.IME_ACTION_NEXT)
-        val secret = field("Password", type = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+    val popup = panel(Str.t(R.string.site_sign_in), "$origin · ${realm.take(100)}", keyboard = true) {
+        val user = field(Str.t(R.string.username), ime = EditorInfo.IME_ACTION_NEXT)
+        val secret = field(Str.t(R.string.password), type = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
         initialFocus = user
-        action("Sign in", Symbol.LOCK, primary = true, close = false) {
+        action(Str.t(R.string.sign_in), Symbol.LOCK, primary = true, close = false) {
             if (!resolved && isTabVisible(tab) && tab.view === web && tab.navigationRevision == revision &&
                 tab.authenticationOrigin() == origin) {
                 resolved = true
@@ -312,22 +314,22 @@ internal fun MainActivity.confirmHttpAuth(tab: BrowserTab, handler: HttpAuthHand
 }
 
 internal fun MainActivity.tabsPanel() {
-    panel("Tabs", "${tabs.size} of 8 open · tabs are cleared when the session ends.") {
-        action("New tab", Symbol.PLUS, primary = true) { if (addTab() != null) location() }
+    panel(Str.t(R.string.tabs), Str.f(R.string.of_8_open_tabs_are_cleared, tabs.size)) {
+        action(Str.t(R.string.new_tab), Symbol.PLUS, primary = true) { if (addTab() != null) location() }
         for ((position, tab) in tabs.withIndex()) {
             val item = row()
-            val heading = tab.title.ifBlank { "Web page" }.take(100)
-            val selector = control(if (position == index) "$heading  ·  Current" else heading, Symbol.TABS, selected = position == index) {
+            val heading = tab.shownTitle.ifBlank { Str.t(R.string.web_page) }.take(100)
+            val selector = control(if (position == index) Str.f(R.string.current, heading) else heading, Symbol.TABS, selected = position == index, own = true) {
                 dismiss()
                 selectTab(position)
             }.apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }
             item.addView(selector, LinearLayout.LayoutParams(0, -2, 1f))
-            item.addView(control("Close $heading", Symbol.CLOSE, text = false) {
+            item.addView(control(Str.f(R.string.close_2, heading), Symbol.CLOSE, text = false) {
                 dismiss(); closeTab(position); tabsPanel()
             }, LinearLayout.LayoutParams(dp(50), -2).apply { marginStart = dp(8) })
             add(item)
         }
-        action("End session", Symbol.END) { endPanel() }
+        action(Str.t(R.string.end_session), Symbol.END) { endPanel() }
     }
 }
 
@@ -338,27 +340,27 @@ internal fun MainActivity.saveCurrent() {
 }
 
 internal fun MainActivity.editFavourite(item: Favourite?, updating: Boolean = item != null) {
-    panel(if (updating) "Edit favourite" else "Add a favourite", keyboard = true) {
-        val name = field("Name", item?.title, maxLength = 160, ime = EditorInfo.IME_ACTION_NEXT)
-        val address = field("Web address", item?.url, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, maxLength = MAX_WEB_URL)
-        val folder = field("Folder name (optional)", item?.folder, maxLength = BookmarkFile.MAX_FOLDER)
+    panel(if (updating) Str.t(R.string.edit_favourite) else Str.t(R.string.add_a_favourite), keyboard = true) {
+        val name = field(Str.t(R.string.name), item?.title, maxLength = 160, ime = EditorInfo.IME_ACTION_NEXT)
+        val address = field(Str.t(R.string.web_address), item?.url, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, maxLength = MAX_WEB_URL)
+        val folder = field(Str.t(R.string.folder_name_optional), item?.folder, maxLength = BookmarkFile.MAX_FOLDER)
         initialFocus = name
-        action("Save favourite", Symbol.CHECK, primary = true, close = false) {
+        action(Str.t(R.string.save_favourite), Symbol.CHECK, primary = true, close = false) {
             val dest = Address.webEntry(address.text.toString())
-            if (dest == null) { address.error = "Enter a valid web address"; return@action }
+            if (dest == null) { address.error = Str.t(R.string.enter_a_valid_web_address); return@action }
             val value = Favourite(name.text.toString().trim().ifBlank { Address.host(dest) },
                 dest, folder.text.toString().split('/').map(String::trim).filter(String::isNotEmpty).joinToString("/"))
             when (store.editFavourite(item.takeIf { updating }, value)) {
-                FavouriteEdit.SAVED -> { dismiss(); rebuildHome(); message("Favourite saved") }
+                FavouriteEdit.SAVED -> { dismiss(); rebuildHome(); message(Str.t(R.string.favourite_saved)) }
                 FavouriteEdit.DUPLICATE -> {
-                    folder.error = "This address is already in this folder. Choose another folder or address."
+                    folder.error = Str.t(R.string.this_address_is_already_in_this)
                     folder.requestFocus()
                 }
-                FavouriteEdit.FULL -> message("Favourites are full.")
-                FavouriteEdit.MISSING -> message("This favourite has changed. Close and reopen the editor.")
+                FavouriteEdit.FULL -> message(Str.t(R.string.favourites_are_full))
+                FavouriteEdit.MISSING -> message(Str.t(R.string.this_favourite_has_changed_close_and))
             }
         }
-        if (updating && item != null) action("Remove favourite", Symbol.CLOSE) {
+        if (updating && item != null) action(Str.t(R.string.remove_favourite), Symbol.CLOSE) {
             store.saveFavourites(store.favourites().filterNot { it == item })
             rebuildHome()
         }
@@ -369,38 +371,38 @@ internal fun MainActivity.favouritesPanel(folder: String? = null, page: Int = 0)
     val groups = store.favourites().groupBy { it.folder }.toSortedMap()
     val entries = groups[folder ?: ""].orEmpty()
     val visible = entries.drop(page * 24).take(24)
-    panel(folder ?: "Favourites") {
-        if (folder != null) action("All favourites", Symbol.BACK) { favouritesPanel() }
+    panel(folder ?: Str.t(R.string.favourites)) {
+        if (folder != null) action(Str.t(R.string.all_favourites), Symbol.BACK) { favouritesPanel() }
         else {
-            action("Add a favourite", Symbol.PLUS, primary = true) { editFavourite(null) }
+            action(Str.t(R.string.add_a_favourite), Symbol.PLUS, primary = true) { editFavourite(null) }
             val folders = groups.keys.filter(String::isNotEmpty)
             if (folders.isNotEmpty()) {
-                section("Folders")
+                section(Str.t(R.string.folders))
                 val visibleFolders = folders.drop(page * 12).take(12)
-                for (name in visibleFolders) action(name, Symbol.FOLDER) { favouritesPanel(name) }
+                for (name in visibleFolders) action(name, Symbol.FOLDER, own = true) { favouritesPanel(name) }
             }
         }
-        if (groups.isEmpty()) text("Favourites you save appear here and on Home.")
+        if (groups.isEmpty()) text(Str.t(R.string.favourites_you_save_appear_here_and))
         for (entry in visible) {
             val item = row()
-            item.addView(control(entry.title, Symbol.STAR) {
+            item.addView(control(entry.title, Symbol.STAR, own = true) {
                 dismiss(); openSavedAddress(entry.url)
             }.apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }, LinearLayout.LayoutParams(0, -2, 1f))
-            item.addView(control("Edit ${entry.title}", Symbol.MORE, text = false) {
+            item.addView(control(Str.f(R.string.edit, entry.title), Symbol.MORE, text = false) {
                 dismiss(); editFavourite(entry)
             }, LinearLayout.LayoutParams(dp(48), -2).apply { marginStart = dp(7) })
             add(item)
         }
         val moreFolders = folder == null && groups.keys.count(String::isNotEmpty) > (page + 1) * 12
-        if (page > 0) action("Previous page", Symbol.BACK) { favouritesPanel(folder, page - 1) }
-        if (moreFolders || entries.size > (page + 1) * 24) action("Next page", Symbol.NEXT) { favouritesPanel(folder, page + 1) }
+        if (page > 0) action(Str.t(R.string.previous_page), Symbol.BACK) { favouritesPanel(folder, page - 1) }
+        if (moreFolders || entries.size > (page + 1) * 24) action(Str.t(R.string.next_page), Symbol.NEXT) { favouritesPanel(folder, page + 1) }
         if (folder == null) {
-            section("Files")
-            action("Import favourites", Symbol.UPLOAD) { files.importFavourites() }
-            action("Export favourites", Symbol.DOWNLOAD) {
-                panel("Export favourites", "Choose where to put the bookmark file.") {
-                    action("Save to Downloads", Symbol.DOWNLOAD, primary = true) { files.exportFavourites(true) }
-                    action("Choose another location", Symbol.FOLDER) { files.exportFavourites() }
+            section(Str.t(R.string.files))
+            action(Str.t(R.string.import_favourites), Symbol.UPLOAD) { files.importFavourites() }
+            action(Str.t(R.string.export_favourites), Symbol.DOWNLOAD) {
+                panel(Str.t(R.string.export_favourites), Str.t(R.string.choose_where_to_put_the_bookmark)) {
+                    action(Str.t(R.string.save_to_downloads), Symbol.DOWNLOAD, primary = true) { files.exportFavourites(true) }
+                    action(Str.t(R.string.choose_another_location), Symbol.FOLDER) { files.exportFavourites() }
                 }
             }
         }
@@ -409,137 +411,155 @@ internal fun MainActivity.favouritesPanel(folder: String? = null, page: Int = 0)
 
 internal fun MainActivity.historyPanel(page: Int = 0) {
     if (!store.historyEnabled) {
-        showMessagePanel("History is off", "Turn on local history in Settings to see visits from the last 30 days.")
+        showMessagePanel(Str.t(R.string.history_is_off), Str.t(R.string.turn_on_local_history_in_settings))
         return
     }
-    panel("Browsing history", "Showing visits from the last 30 days. Older entries are removed when Torus starts or reads history.") {
+    panel(Str.t(R.string.browsing_history), Str.t(R.string.showing_visits_from_the_last_30)) {
         val visits = store.history()
-        if (visits.isEmpty()) text("There are no saved visits.")
+        if (visits.isEmpty()) text(Str.t(R.string.there_are_no_saved_visits))
         for (visit in visits.drop(page * 24).take(24)) {
             val item = row()
-            val date = DateFormat.getDateInstance(DateFormat.SHORT).format(Date(visit.at))
-            item.addView(control("${visit.title}  ·  $date", Symbol.BOOK) {
+            val date = DateFormat.getDateInstance(DateFormat.SHORT, Str.dates()).format(Date(visit.at))
+            item.addView(control("${visit.title}  ·  $date", Symbol.BOOK, own = true) {
                 dismiss(); openSavedAddress(visit.url)
             }.apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }, LinearLayout.LayoutParams(0, -2, 1f))
-            item.addView(control("Remove ${visit.title}", Symbol.CLOSE, text = false) {
+            item.addView(control(Str.f(R.string.remove, visit.title), Symbol.CLOSE, text = false) {
                 store.forgetVisit(visit.url)
                 dismiss(); historyPanel(page)
             }, LinearLayout.LayoutParams(dp(48), -2).apply { marginStart = dp(7) })
             add(item)
         }
-        if (page > 0) action("Previous page", Symbol.BACK) { historyPanel(page - 1) }
-        if (visits.size > (page + 1) * 24) action("Next page", Symbol.NEXT) { historyPanel(page + 1) }
-        if (visits.isNotEmpty()) action("Clear browsing history", Symbol.CLOSE) {
-            panel("Clear browsing history?", "All locally saved visits will be deleted.") {
-                action("Keep history", Symbol.BACK, primary = true) {}
-                action("Clear history", Symbol.CLOSE) { store.clearHistory(); message("Browsing history cleared") }
+        if (page > 0) action(Str.t(R.string.previous_page), Symbol.BACK) { historyPanel(page - 1) }
+        if (visits.size > (page + 1) * 24) action(Str.t(R.string.next_page), Symbol.NEXT) { historyPanel(page + 1) }
+        if (visits.isNotEmpty()) action(Str.t(R.string.clear_browsing_history), Symbol.CLOSE) {
+            panel(Str.t(R.string.clear_browsing_history_2), Str.t(R.string.all_locally_saved_visits_will_be)) {
+                action(Str.t(R.string.keep_history), Symbol.BACK, primary = true) {}
+                action(Str.t(R.string.clear_history), Symbol.CLOSE) { store.clearHistory(); message(Str.t(R.string.browsing_history_cleared)) }
             }
         }
     }
 }
 
 internal fun MainActivity.settingsPanel() {
-    panel("Settings") {
-        section("Browsing")
-        action("Search engine  ·  ${store.engine?.label ?: "Choose"}", Symbol.SEARCH) { enginePanel { settingsPanel() } }
-        action("Favourites", Symbol.STAR) { favouritesPanel() }
-        section("Privacy")
-        action("Local history  ·  ${if (store.historyEnabled) "On" else "Off"}", Symbol.BOOK) {
+    panel(Str.t(R.string.settings)) {
+        section(Str.t(R.string.browsing))
+        action(store.engine?.let { Str.f(R.string.search_engine_2, it.label) } ?: Str.t(R.string.search_engine_choose), Symbol.SEARCH) { enginePanel { settingsPanel() } }
+        action(Str.t(R.string.favourites), Symbol.STAR) { favouritesPanel() }
+        section(Str.t(R.string.privacy))
+        action(if (store.historyEnabled) Str.t(R.string.local_history_on) else Str.t(R.string.local_history_off), Symbol.BOOK) {
             val enable = !store.historyEnabled
-            panel(if (enable) "Turn on local history?" else "Turn off local history?",
-                if (enable) "Torus shows up to 30 days of visits. Older entries are removed when Torus starts or reads history."
-                else "This also deletes previously saved visits.") {
-                action("Cancel", Symbol.CLOSE, primary = true) {}
-                action(if (enable) "Turn on history" else "Turn off and clear", Symbol.CHECK) {
+            panel(if (enable) Str.t(R.string.turn_on_local_history) else Str.t(R.string.turn_off_local_history),
+                if (enable) Str.t(R.string.torus_shows_up_to_30_days)
+                else Str.t(R.string.this_also_deletes_previously_saved_visits)) {
+                action(Str.t(R.string.cancel), Symbol.CLOSE, primary = true) {}
+                action(if (enable) Str.t(R.string.turn_on_history) else Str.t(R.string.turn_off_and_clear), Symbol.CHECK) {
                     store.historyEnabled = enable
                     rebuildHome()
                     settingsPanel()
                 }
             }
         }
-        if (store.historyEnabled) action("View browsing history", Symbol.BOOK) { historyPanel() }
-        action("Website ad blocking  ·  ${if (store.adsBlocked) "On" else "Off"}", Symbol.LOCK) {
+        if (store.historyEnabled) action(Str.t(R.string.view_browsing_history), Symbol.BOOK) { historyPanel() }
+        action(if (store.adsBlocked) Str.t(R.string.website_ad_blocking_on) else Str.t(R.string.website_ad_blocking_off), Symbol.LOCK) {
             store.adsBlocked = !store.adsBlocked
             shield.blockAds = store.adsBlocked
             settingsPanel()
         }
-        action("Safe Browsing  ·  ${if (store.safeBrowsing) "On" else "Off"}", Symbol.LOCK) {
+        action(if (store.safeBrowsing) Str.t(R.string.safe_browsing_on) else Str.t(R.string.safe_browsing_off), Symbol.LOCK) {
             fun applyChoice(enabled: Boolean) {
                 store.safeBrowsing = enabled
                 tabs.forEach { it.view?.settings?.safeBrowsingEnabled = enabled }
                 settingsPanel()
             }
             if (store.safeBrowsing) applyChoice(false)
-            else panel("Enable Safe Browsing?", "Android System WebView may send information about sites you visit to its Safe Browsing provider to check for harmful pages.") {
-                action("Keep off", Symbol.CLOSE, primary = true) { settingsPanel() }
-                action("Enable Safe Browsing", Symbol.CHECK) { applyChoice(true) }
+            else panel(Str.t(R.string.enable_safe_browsing), Str.t(R.string.android_system_webview_may_send_information)) {
+                action(Str.t(R.string.keep_off), Symbol.CLOSE, primary = true) { settingsPanel() }
+                action(Str.t(R.string.enable_safe_browsing_2), Symbol.CHECK) { applyChoice(true) }
             }
         }
-        action("Remembered sites", Symbol.LOCK) { rememberedPanel() }
-        action("End session", Symbol.END) { endPanel() }
-        action("Browser privacy details", Symbol.INFO) { localPrivacyPanel() }
+        action(Str.t(R.string.remembered_sites), Symbol.LOCK) { rememberedPanel() }
+        action(Str.t(R.string.end_session), Symbol.END) { endPanel() }
+        action(Str.t(R.string.browser_privacy_details), Symbol.INFO) { localPrivacyPanel() }
         section("Torus TV Browser")
-        action("Updates  ·  ${SelfUpdate.waiting()?.let { "$it ready" } ?: if (store.autoUpdate) "Automatic" else "Off"}", Symbol.DOWNLOAD) { updatesPanel() }
-        action("Remote and keyboard controls", Symbol.INFO) { helpPanel() }
-        action("About", Symbol.INFO) { aboutPanel() }
+        action(SelfUpdate.waiting()?.let { Str.f(R.string.updates_ready, it) } ?: if (store.autoUpdate) Str.t(R.string.updates_automatic) else Str.t(R.string.updates_off), Symbol.DOWNLOAD) { updatesPanel() }
+        action(Str.f(R.string.language_row, Str.name(Str.language())), Symbol.BOOK) { languagePanel() }
+        action(Str.t(R.string.remote_and_keyboard_controls), Symbol.INFO) { helpPanel() }
+        action(Str.t(R.string.about), Symbol.INFO) { aboutPanel() }
+    }
+}
+
+/** Automatic follows the TV or phone; anything else keeps the browser in that language. Web pages are not affected. */
+internal fun MainActivity.languagePanel() {
+    val now = Str.language()
+    panel(Str.t(R.string.language)) {
+        for (tag in listOf("") + Str.LANGUAGES.map { it.first }) {
+            val row = action(if (tag == now) Str.f(R.string.selected, Str.name(tag)) else Str.name(tag)) {
+                if (tag != now) {
+                    Str.choose(tag)
+                    languageChanged()
+                }
+                settingsPanel()
+            }
+            if (tag == now) initialFocus = row
+        }
     }
 }
 
 internal fun MainActivity.aboutPanel() {
-    panel("About", "$BRAND_NAME  ·  Version ${BuildConfig.VERSION_NAME}\nDeveloped by Jonathan Jackson ©") {
-        action("Website", Symbol.LINK) { openSupportPage(SupportPage.WEBSITE) }
-        action("Check for updates", Symbol.REFRESH) { updatesPanel() }
-        action("More apps", Symbol.LINK) { openSavedAddress(HOME_SITE) }
-        action("Privacy policy", Symbol.LOCK) { openSupportPage(SupportPage.PRIVACY) }
-        action("Email", Symbol.LINK) { confirmExternal(CONTACT) }
-        action("Open source (GPL-3.0) · view source and licence", Symbol.LINK) { openSavedAddress("https://github.com/CustomGPTer/torus-tv-browser") }
-        text("Torus TV Browser by Jonathan Jackson – torusapps.com. Free software under GPL-3.0.")
+    panel(Str.t(R.string.about), Str.f(R.string.version_developed_by_jonathan_jackson, BRAND_NAME, BuildConfig.VERSION_NAME)) {
+        action(Str.t(R.string.website), Symbol.LINK) { openSupportPage(SupportPage.WEBSITE) }
+        action(Str.t(R.string.check_for_updates), Symbol.REFRESH) { updatesPanel() }
+        action(Str.t(R.string.more_apps), Symbol.LINK) { openSavedAddress(HOME_SITE) }
+        action(Str.t(R.string.privacy_policy), Symbol.LOCK) { openSupportPage(SupportPage.PRIVACY) }
+        action(Str.t(R.string.email), Symbol.LINK) { confirmExternal(CONTACT) }
+        action(Str.t(R.string.open_source_gpl_3_0_view), Symbol.LINK) { openSavedAddress("https://github.com/CustomGPTer/torus-tv-browser") }
+        text(Str.t(R.string.torus_tv_browser_by_jonathan_jackson))
     }
 }
 
 internal fun MainActivity.localPrivacyPanel() {
-    panel("Torus TV Browser privacy", "Developed by Jonathan Jackson ©") {
-        text("Torus stores settings and favourites on this device. Browsing history is off by default. If enabled, older visits are removed when Torus starts or reads history.")
-        text("Sites you open and the search provider you choose receive your connections and searches. Torus has no account, ads, analytics or crash reporting.")
-        text("Safe Browsing is off by default. If you enable it, Android System WebView may send site information to its Safe Browsing provider for reputation checks. Torus’s own tracker blocking works independently.")
-        text("On a TV, the browser tells torusapps.com, and no other site, that it is running on a TV, so that site can show its TV layout.")
-        text("Updates: when it is opened, every hour while its home screen is showing and twice a day, unless you switch it off, the browser downloads the public signed app list from torusapps.com and, when there is a new version, the new app file. Nothing about you, your TV or what you browse is sent.")
-        text("End session closes tabs and starts temporary website data cleanup. Remembered sign-ins remain only for the sites you enable. You can remove those in Settings.")
-        action("Torus Apps privacy page", Symbol.LINK) { openUserAddress(SITE_PRIVACY_GENERAL) }
-        action("Email Torus Apps", Symbol.LINK) { confirmExternal(CONTACT) }
+    panel(Str.t(R.string.torus_tv_browser_privacy), Str.t(R.string.developed_by_jonathan_jackson)) {
+        text(Str.t(R.string.torus_stores_settings_and_favourites_on))
+        text(Str.t(R.string.sites_you_open_and_the_search))
+        text(Str.t(R.string.safe_browsing_is_off_by_default))
+        text(Str.t(R.string.on_a_tv_the_browser_tells))
+        text(Str.t(R.string.updates_when_it_is_opened_every))
+        text(Str.t(R.string.end_session_closes_tabs_and_starts))
+        action(Str.t(R.string.torus_apps_privacy_page), Symbol.LINK) { openUserAddress(SITE_PRIVACY_GENERAL) }
+        action(Str.t(R.string.email_torus_apps), Symbol.LINK) { confirmExternal(CONTACT) }
     }
 }
 
 internal fun MainActivity.helpPanel() =
-    panel("Remote and keyboard controls") {
-        text("On TV, use Page links to move between controls. Press OK to open a link or edit a field. Press Up or Down to leave a field. Use Pointer for embedded players and controls the page-link mode cannot reach.")
-        text("In Pointer mode, hold OK over a link and release to open its actions.")
-        text(if (isTv) "Web pages fill the screen. Press Back to bring up the browser buttons, then Up to return to the page, or Back again for the previous page or Home."
-            else "Press Back to leave fullscreen or return to the browser controls. A second Back goes to the previous page or Home.")
-        text("On a physical keyboard, Ctrl+L opens the address bar, Ctrl+T opens a tab and Ctrl+F finds text on a page.")
-        text("Use Play/Pause and Fast-forward/Rewind with supported web video. Some embedded players handle remote keys themselves.")
-        action("Done", Symbol.CHECK, primary = true) {}
+    panel(Str.t(R.string.remote_and_keyboard_controls)) {
+        text(Str.t(R.string.on_tv_use_page_links_to))
+        text(Str.t(R.string.in_pointer_mode_hold_ok_over))
+        text(if (isTv) Str.t(R.string.web_pages_fill_the_screen_press)
+            else Str.t(R.string.press_back_to_leave_fullscreen_or))
+        text(Str.t(R.string.on_a_physical_keyboard_ctrl_l))
+        text(Str.t(R.string.use_play_pause_and_fast_forward))
+        action(Str.t(R.string.done), Symbol.CHECK, primary = true) {}
     }
 
 internal fun MainActivity.browserPanel() {
-    panel("Browser menu") {
-        action("Home", Symbol.HOME) { showHome() }
-        action("Add or edit favourite", Symbol.STAR) { saveCurrent() }
-        action("Find in page", Symbol.SEARCH) { findPanel() }
-        action("Send page to phone", Symbol.QR) { qrPanel() }
-        action("Copy page address", Symbol.COPY) { active.url?.let { copy("Web address", it) } }
-        action(if (active.desktop) "Use mobile site" else "Use desktop site", Symbol.FULL) { active.changeDesktop() }
-        action("Page zoom", Symbol.ZOOM) { zoomPanel() }
-        action("Site privacy", Symbol.LOCK) { sitePanel() }
-        action("Settings", Symbol.SETTINGS) { settingsPanel() }
-        action("End session", Symbol.END) { endPanel() }
+    panel(Str.t(R.string.browser_menu)) {
+        action(Str.t(R.string.home), Symbol.HOME) { showHome() }
+        action(Str.t(R.string.add_or_edit_favourite), Symbol.STAR) { saveCurrent() }
+        action(Str.t(R.string.find_in_page), Symbol.SEARCH) { findPanel() }
+        action(Str.t(R.string.send_page_to_phone), Symbol.QR) { qrPanel() }
+        action(Str.t(R.string.copy_page_address), Symbol.COPY) { active.url?.let { copy(Str.t(R.string.web_address), it) } }
+        action(if (active.desktop) Str.t(R.string.use_mobile_site) else Str.t(R.string.use_desktop_site), Symbol.FULL) { active.changeDesktop() }
+        action(Str.t(R.string.page_zoom), Symbol.ZOOM) { zoomPanel() }
+        action(Str.t(R.string.site_privacy), Symbol.LOCK) { sitePanel() }
+        action(Str.t(R.string.settings), Symbol.SETTINGS) { settingsPanel() }
+        action(Str.t(R.string.end_session), Symbol.END) { endPanel() }
     }
 }
 
 internal fun MainActivity.endPanel() =
-    panel("End session?", "Close every tab and clear temporary site data. Saved favourites, remembered sign-ins and any history you enabled stay on this device.") {
-        action("Keep browsing", Symbol.BACK, primary = true) {}
-        action("End session", Symbol.END) { endSession() }
+    panel(Str.t(R.string.end_session_2), Str.t(R.string.close_every_tab_and_clear_temporary)) {
+        action(Str.t(R.string.keep_browsing), Symbol.BACK, primary = true) {}
+        action(Str.t(R.string.end_session), Symbol.END) { endSession() }
     }
 
 internal fun MainActivity.sitePanel() {
@@ -548,22 +568,22 @@ internal fun MainActivity.sitePanel() {
     val excepted = origin in shield.exceptions
     val remembered = store.rememberedKey(origin)
     val pending = store.pendingKey(origin)
-    panel("Site privacy", origin) {
-        text("Torus blocks known third-party trackers. A temporary exception lasts until the session ends.")
-        action(if (excepted) "Restore blocking for this site" else "Pause blocking for this site", Symbol.LOCK) {
+    panel(Str.t(R.string.site_privacy), origin) {
+        text(Str.t(R.string.torus_blocks_known_third_party_trackers))
+        action(if (excepted) Str.t(R.string.restore_blocking_for_this_site) else Str.t(R.string.pause_blocking_for_this_site), Symbol.LOCK) {
             if (excepted) shield.exceptions.remove(origin) else shield.exceptions.add(origin)
             openTabAddress(active, url, true)
         }
         if (pending != null) {
-            action("Finish removing site data", Symbol.CLOSE) { forgetSite(pending, url) }
-        } else if (remembered != null) action("Forget sign-in and site data", Symbol.CLOSE) { forgetSite(remembered, url) }
+            action(Str.t(R.string.finish_removing_site_data), Symbol.CLOSE) { forgetSite(pending, url) }
+        } else if (remembered != null) action(Str.t(R.string.forget_sign_in_and_site_data), Symbol.CLOSE) { forgetSite(remembered, url) }
         else if (siteData.canRemember && url.startsWith("https://")) {
-            action("Remember sign-in for this site", Symbol.LOCK) {
-                panel("Remember sign-in?", "$origin will use its own local site data across sessions. Sign in again after the page reloads.") {
-                    action("Cancel", Symbol.CLOSE, primary = true) {}
-                    action("Remember and reload", Symbol.CHECK) {
+            action(Str.t(R.string.remember_sign_in_for_this_site), Symbol.LOCK) {
+                panel(Str.t(R.string.remember_sign_in), Str.f(R.string.will_use_its_own_local_site, origin)) {
+                    action(Str.t(R.string.cancel), Symbol.CLOSE, primary = true) {}
+                    action(Str.t(R.string.remember_and_reload), Symbol.CHECK) {
                         if (!store.remember(origin)) {
-                            message("Torus could not save this site. Check pending removals and try again.")
+                            message(Str.t(R.string.torus_could_not_save_this_site))
                             return@action
                         }
                         tabs.filter { Address.origin(it.url) == origin }.forEach { it.release() }
@@ -571,15 +591,15 @@ internal fun MainActivity.sitePanel() {
                     }
                 }
             }
-        } else text("Remembering sign-ins requires HTTPS and a compatible Android System WebView.")
+        } else text(Str.t(R.string.remembering_sign_ins_requires_https_and))
     }
 }
 
 private fun MainActivity.forgetSite(origin: String, reopen: String? = null) {
-    panel("Forget saved site data?", "Remove sign-in information, cookies and storage for $origin.") {
-        action("Cancel", Symbol.CLOSE, primary = true) {}
-        action("Forget this site", Symbol.CLOSE) {
-            if (!siteData.canRemember) { message("Update Android System WebView and reopen Torus to manage this saved sign-in."); return@action }
+    panel(Str.t(R.string.forget_saved_site_data), Str.f(R.string.remove_sign_in_information_cookies_and, origin)) {
+        action(Str.t(R.string.cancel), Symbol.CLOSE, primary = true) {}
+        action(Str.t(R.string.forget_this_site), Symbol.CLOSE) {
+            if (!siteData.canRemember) { message(Str.t(R.string.update_android_system_webview_and_reopen)); return@action }
             val canonical = Address.origin(origin) ?: origin
             val matching = tabs.filter { Address.origin(it.url) == canonical }
             val selected = active
@@ -588,8 +608,8 @@ private fun MainActivity.forgetSite(origin: String, reopen: String? = null) {
             val revision = selected.navigationRevision
             val screen = screenGeneration
             siteData.forget(origin) { cleared ->
-                message(if (cleared) "Saved site data cleared."
-                    else "Removal is pending. Reopen Torus to retry if the site still appears in Settings.")
+                message(if (cleared) Str.t(R.string.saved_site_data_cleared)
+                    else Str.t(R.string.removal_is_pending_reopen_torus_to))
                 if (cleared && reopen != null && !isDestroyed && !isFinishing && active === selected &&
                     revision == selected.navigationRevision && screen == screenGeneration) {
                     openTabAddress(selected, reopen, true)
@@ -600,13 +620,13 @@ private fun MainActivity.forgetSite(origin: String, reopen: String? = null) {
 }
 
 internal fun MainActivity.rememberedPanel() {
-    panel("Remembered sites", "Only sites you explicitly choose can retain sign-ins after a session ends.") {
+    panel(Str.t(R.string.remembered_sites), Str.t(R.string.only_sites_you_explicitly_choose_can)) {
         val pending = store.pendingRemovals.map(store::siteKey).distinct().sorted()
         val saved = (store.remembered.map(store::siteKey).toSet() - pending.toSet()).sorted()
-        if (saved.isEmpty() && pending.isEmpty()) text("No sites are remembered.")
-        for (origin in saved) action(origin, Symbol.LOCK) { forgetSite(origin) }
-        if (pending.isNotEmpty()) section("Pending removal")
-        for (origin in pending) action(origin, Symbol.REFRESH) { forgetSite(origin) }
+        if (saved.isEmpty() && pending.isEmpty()) text(Str.t(R.string.no_sites_are_remembered))
+        for (origin in saved) action(origin, Symbol.LOCK, own = true) { forgetSite(origin) }
+        if (pending.isNotEmpty()) section(Str.t(R.string.pending_removal))
+        for (origin in pending) action(origin, Symbol.REFRESH, own = true) { forgetSite(origin) }
     }
 }
 
@@ -614,31 +634,31 @@ internal fun MainActivity.findPanel() {
     val tab = active
     val web = tab.view ?: return
     var keepHighlights = false
-    panel("Find in page", keyboard = true) {
+    panel(Str.t(R.string.find_in_page), keyboard = true) {
         afterDismiss = {
             if (tab.view === web) {
                 web.setFindListener(null)
                 if (!keepHighlights) web.clearMatches()
             }
         }
-        val input = field("Text to find", maxLength = 180, ime = EditorInfo.IME_ACTION_SEARCH)
+        val input = field(Str.t(R.string.text_to_find), maxLength = 180, ime = EditorInfo.IME_ACTION_SEARCH)
         initialFocus = input
-        val result = label("Enter text to find matches", 15, Colours.muted)
+        val result = label(Str.t(R.string.enter_text_to_find_matches), 15, Colours.muted)
         result.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         add(result)
         web.setFindListener { current, count, done ->
-            if (done) result.text = if (count == 0) "No matches" else "${current + 1} of $count matches"
+            if (done) result.text = if (count == 0) Str.t(R.string.no_matches) else Str.f(R.string.of_matches, current + 1, count)
         }
         var searched = ""
         val find = {
             val value = input.text.toString().trim()
-            if (value.isEmpty()) { web.clearMatches(); result.text = "Enter text to find matches"; searched = "" }
+            if (value.isEmpty()) { web.clearMatches(); result.text = Str.t(R.string.enter_text_to_find_matches); searched = "" }
             else if (value == searched) web.findNext(true)
             else { searched = value; web.findAllAsync(value) }
         }
-        action("Find or next match", Symbol.SEARCH, primary = true, close = false, onClick = find)
-        action("Previous match", Symbol.BACK, close = false) { if (searched.isNotEmpty()) web.findNext(false) }
-        action("Show page", Symbol.FULL, close = false) { keepHighlights = true; dismiss() }
+        action(Str.t(R.string.find_or_next_match), Symbol.SEARCH, primary = true, close = false, onClick = find)
+        action(Str.t(R.string.previous_match), Symbol.BACK, close = false) { if (searched.isNotEmpty()) web.findNext(false) }
+        action(Str.t(R.string.show_page), Symbol.FULL, close = false) { keepHighlights = true; dismiss() }
         input.setOnEditorActionListener { _, action, event ->
             val enter = event?.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
                 event.keyCode in setOf(KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
@@ -649,35 +669,35 @@ internal fun MainActivity.findPanel() {
 
 internal fun MainActivity.zoomPanel() {
     val web = active.view ?: return
-    panel("Page zoom") {
-        action("Zoom in", Symbol.PLUS, close = false) { if (!web.zoomIn()) message("Maximum zoom reached") }
-        action("Zoom out", Symbol.ZOOM, close = false) { if (!web.zoomOut()) message("Minimum zoom reached") }
+    panel(Str.t(R.string.page_zoom)) {
+        action(Str.t(R.string.zoom_in), Symbol.PLUS, close = false) { if (!web.zoomIn()) message(Str.t(R.string.maximum_zoom_reached)) }
+        action(Str.t(R.string.zoom_out), Symbol.ZOOM, close = false) { if (!web.zoomOut()) message(Str.t(R.string.minimum_zoom_reached)) }
     }
 }
 
 internal fun MainActivity.qrPanel() {
     val url = active.url ?: return
     val image = runCatching { Transfers.qr(url, 550) }.getOrElse {
-        showMessagePanel("Address too long for QR", "Copy the address to share it manually.", "Copy address") { copy("Web address", url) }
+        showMessagePanel(Str.t(R.string.address_too_long_for_qr), Str.t(R.string.copy_the_address_to_share_it), Str.t(R.string.copy_address)) { copy(Str.t(R.string.web_address), url) }
         return
     }
-    panel("Send page to phone", "Scan with your phone's camera to open this page. Anyone who scans can read its full address.") {
+    panel(Str.t(R.string.send_page_to_phone), Str.t(R.string.scan_with_your_phones_camera_to)) {
         val holder = row().apply { gravity = Gravity.CENTER }
         holder.addView(ImageView(this@qrPanel).apply {
             setImageBitmap(image)
-            contentDescription = "QR code for ${Address.host(url)}"
+            contentDescription = Str.f(R.string.qr_code_for, Address.host(url))
             scaleType = ImageView.ScaleType.FIT_CENTER
         }, LinearLayout.LayoutParams(dp(228), dp(228)))
         add(holder)
-        action("Copy page address", Symbol.COPY, close = false) { copy("Web address", url) }
+        action(Str.t(R.string.copy_page_address), Symbol.COPY, close = false) { copy(Str.t(R.string.web_address), url) }
     }
 }
 
 internal fun MainActivity.linkMenu(url: String) {
-    panel("Link", Address.host(url)) {
-        action("Open in this tab", Symbol.LINK) { openSavedAddress(url) }
-        action("Open in new tab", Symbol.TABS) { openSavedAddress(url, true) }
-        action("Copy link", Symbol.COPY) { copy("Web address", url) }
+    panel(Str.t(R.string.link), Address.host(url)) {
+        action(Str.t(R.string.open_in_this_tab), Symbol.LINK) { openSavedAddress(url) }
+        action(Str.t(R.string.open_in_new_tab), Symbol.TABS) { openSavedAddress(url, true) }
+        action(Str.t(R.string.copy_link), Symbol.COPY) { copy(Str.t(R.string.web_address), url) }
     }
 }
 
@@ -686,22 +706,22 @@ internal fun MainActivity.download(tab: BrowserTab, raw: String, userAgent: Stri
     val url = Address.validated(raw)
     val origin = Address.origin(url)
     if (url == null || origin == null || url.startsWith("http://") && origin !in shield.httpOrigins) {
-        message("This download needs a direct HTTP or HTTPS address.")
+        message(Str.t(R.string.this_download_needs_a_direct_http))
         return
     }
     val type = mime?.substringBefore(';')?.takeIf { it.contains('/') } ?: "application/octet-stream"
     val name = URLUtil.guessFileName(url, disposition, type).replace(Regex("[/\\\\\\p{Cc}\\p{Cf}]"), "_").take(155).ifBlank { "download" }
-    val bytes = if (length > 0) " · " + android.text.format.Formatter.formatFileSize(this, length) else ""
-    panel("Save this file?", "$name$bytes\n${Address.host(url)}") {
-        action("Cancel", Symbol.CLOSE, primary = true) {}
+    val bytes = if (length > 0) " · " + android.text.format.Formatter.formatFileSize(Str.context(), length) else ""
+    panel(Str.t(R.string.save_this_file), "$name$bytes\n${Address.host(url)}") {
+        action(Str.t(R.string.cancel), Symbol.CLOSE, primary = true) {}
         fun save(useDownloads: Boolean) {
             val cookies = if (isTabVisible(tab) && Address.origin(tab.url) == origin)
                 siteData.downloadCookies(tab.view) else null
             files.save(DownloadRequest(url, name, type, userAgent, cookies, length,
                 origin.takeIf { it in shield.httpOrigins }), useDownloads)
         }
-        action("Save to Downloads", Symbol.DOWNLOAD) { save(true) }
-        action("Choose another location", Symbol.FOLDER) { save(false) }
+        action(Str.t(R.string.save_to_downloads), Symbol.DOWNLOAD) { save(true) }
+        action(Str.t(R.string.choose_another_location), Symbol.FOLDER) { save(false) }
     }
 }
 
@@ -710,10 +730,10 @@ internal fun MainActivity.chooseUpload(tab: BrowserTab, view: WebView, callback:
     if (!isTabVisible(tab) || tab.view !== view) { callback.onReceiveValue(null); return true }
     val document = tab.uploadDocument(view) ?: run { callback.onReceiveValue(null); return true }
     var accepted = false
-    val popup = panel("Upload a file?",
-        "The page at ${Address.host(tab.url)} requested a file. Embedded content can also make this request. Choose a file only if you meant to share it with this page.") {
-        action("Cancel", Symbol.CLOSE, primary = true) {}
-        action("Choose a local file", Symbol.UPLOAD, close = false) {
+    val popup = panel(Str.t(R.string.upload_a_file),
+        Str.f(R.string.the_page_at_requested_a_file, Address.host(tab.url))) {
+        action(Str.t(R.string.cancel), Symbol.CLOSE, primary = true) {}
+        action(Str.t(R.string.choose_a_local_file), Symbol.UPLOAD, close = false) {
             accepted = true
             dismiss()
             if (isTabVisible(tab) && tab.uploadDocument(view) == document) {

@@ -43,6 +43,7 @@ Torus TV Browser is a private web browser for Android TV that also works on phon
 - **Remote and keyboard controls:** Zoom, scroll, back and find on the page, all from the remote.
 - **Send a page to your phone:** Show the page's address as a QR code to carry on reading on your phone.
 - **Updates itself:** New versions download from torusapps.com and install on their own, so you never have to put an app file on the TV again.
+- **Eight languages:** English, French, Spanish, German, Portuguese (Brazil), Russian, Hindi and Simplified Chinese. It follows your TV or phone, or pick one in Settings > Language.
 
 ### Browsing
 

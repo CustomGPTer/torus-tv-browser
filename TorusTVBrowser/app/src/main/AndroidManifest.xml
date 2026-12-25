@@ -17,6 +17,7 @@
         android:icon="@drawable/torus_icon"
         android:roundIcon="@drawable/torus_icon"
         android:banner="@drawable/torus_banner"
+        android:localeConfig="@xml/locales_config"
         android:label="@string/app_name"
         android:theme="@style/TorusTheme">
         <activity

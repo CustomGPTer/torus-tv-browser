@@ -26,6 +26,12 @@ import androidx.webkit.WebViewFeature
 
 internal class BrowserTab(val activity: MainActivity) {
     var url: String? = null
+    /** The title as shown: a page's own title is left alone. */
+    val shownTitle: String get() = when {
+        url == null && title == "New tab" -> Str.t(R.string.new_tab)
+        title == "Web page" -> Str.t(R.string.web_page)
+        else -> title
+    }
     var title: String = "New tab"
     var failure: String? = null
     var progress = 100
@@ -162,7 +168,7 @@ internal class BrowserTab(val activity: MainActivity) {
         val generation = navigationRevision
         val timer = Runnable {
             if (view === web && generation == navigationRevision && pendingTarget != null && nativeMove == null) {
-                if (stopNavigation()) activity.message("The page took too long to load.")
+                if (stopNavigation()) activity.message(Str.t(R.string.the_page_took_too_long_to))
             }
         }
         navigationTimer = timer
@@ -380,7 +386,7 @@ internal class BrowserTab(val activity: MainActivity) {
             }
             if (activity.siteData.nameFor(safe) != profileName) {
                 if (request.method != "GET") {
-                    activity.message("This form crosses a saved-site boundary. Open the destination directly.")
+                    activity.message(Str.t(R.string.this_form_crosses_a_saved_site))
                     return true
                 }
                 web.post { if (view === web) activity.openTabAddress(this@BrowserTab, safe) }

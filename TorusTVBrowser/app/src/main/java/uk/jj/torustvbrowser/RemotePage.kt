@@ -90,7 +90,7 @@ internal class RemotePage(private val activity: MainActivity) {
                 }
                 val point = runCatching { JSONArray(raw) }.getOrNull()
                 if (point == null) {
-                    activity.message("No selectable control here. Press Back and try Pointer.")
+                    activity.message(Str.t(R.string.no_selectable_control_here_press_back))
                     return@evaluateJavascript
                 }
                 val tapX = point.optDouble(0)
@@ -150,7 +150,7 @@ internal class RemotePage(private val activity: MainActivity) {
             if (command != linkCommand || tab.navigationRevision != press.revision ||
                 !activity.canDispatchRemote(tab, web, RemoteMode.POINTER)) return@evaluateJavascript
             val address = runCatching { JSONArray("[$raw]").optString(0) }.getOrNull()?.let(Address::validated)
-            if (address != null) activity.linkMenu(address) else activity.message("Point to a web link and hold OK.")
+            if (address != null) activity.linkMenu(address) else activity.message(Str.t(R.string.point_to_a_web_link_and))
         }
     }
 

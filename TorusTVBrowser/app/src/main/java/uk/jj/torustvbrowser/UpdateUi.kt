@@ -7,48 +7,48 @@ import android.widget.TextView
 
 /** One line saying where an update has got to. */
 internal fun updateLine(s: SelfUpdate.State): String = when (s.phase) {
-    SelfUpdate.Phase.CHECKING -> "Checking torusapps.com…"
-    SelfUpdate.Phase.UP_TO_DATE -> "You have the newest version."
-    SelfUpdate.Phase.DOWNLOADING -> "Downloading ${s.version}  ·  ${(s.progress * 100).toInt()}%"
-    SelfUpdate.Phase.READY -> "Version ${s.version} is downloaded and checked, ready to install."
-    SelfUpdate.Phase.INSTALLING -> "Installing ${s.version}…"
-    SelfUpdate.Phase.FAILED -> s.message ?: "The update check didn't finish. Try again later."
-    SelfUpdate.Phase.IDLE -> if (s.version != null) "Version ${s.version} is available." else "Press Check for updates to look now."
+    SelfUpdate.Phase.CHECKING -> Str.t(R.string.checking_torusapps_com)
+    SelfUpdate.Phase.UP_TO_DATE -> Str.t(R.string.you_have_the_newest_version)
+    SelfUpdate.Phase.DOWNLOADING -> Str.f(R.string.downloading_2, s.version.toString(), (s.progress * 100).toInt())
+    SelfUpdate.Phase.READY -> Str.f(R.string.version_is_downloaded_and_checked_ready, s.version.toString())
+    SelfUpdate.Phase.INSTALLING -> Str.f(R.string.installing, s.version.toString())
+    SelfUpdate.Phase.FAILED -> s.message?.let(Words::show) ?: Str.t(R.string.the_update_check_didnt_finish_try)
+    SelfUpdate.Phase.IDLE -> if (s.version != null) Str.f(R.string.version_is_available, s.version) else Str.t(R.string.press_check_for_updates_to_look)
 }
 
 internal fun MainActivity.updatesPanel() {
     updatePanel?.dialog?.dismiss()
-    updatePanel = panel("Updates", "$BRAND_NAME  ·  Version ${BuildConfig.VERSION_NAME}") {
+    updatePanel = panel(Str.t(R.string.updates), Str.f(R.string.version, BRAND_NAME, BuildConfig.VERSION_NAME)) {
         val line: TextView = host.label(updateLine(SelfUpdate.state), 16, Colours.strong).apply { setLineSpacing(host.dp(2).toFloat(), 1.05f) }
         add(line)
         host.updateText = line
         afterDismiss = { if (host.updateText === line) { host.updateText = null; host.updatePanel = null } }
-        SelfUpdate.waiting()?.let { v -> action("Update to $v now", Symbol.DOWNLOAD, primary = true) { startUpdate() } }
-        action("Check for updates", Symbol.REFRESH, close = false) { checkForUpdates() }
-        action("Install updates by themselves  ·  ${if (store.autoUpdate) "On" else "Off"}", Symbol.CHECK) {
+        SelfUpdate.waiting()?.let { v -> action(Str.f(R.string.update_to_now, v), Symbol.DOWNLOAD, primary = true) { startUpdate() } }
+        action(Str.t(R.string.check_for_updates), Symbol.REFRESH, close = false) { checkForUpdates() }
+        action(if (store.autoUpdate) Str.t(R.string.install_updates_by_themselves_on) else Str.t(R.string.install_updates_by_themselves_off), Symbol.CHECK) {
             store.autoUpdate = !store.autoUpdate
             if (store.autoUpdate) UpdateJob.schedule(this@updatesPanel)
             updatesPanel()
         }
         text(if (store.autoUpdate)
-            "Twice a day the browser checks torusapps.com for a new version and downloads it. On Android 12 and later it installs while the browser is closed. Older TVs show one Update box the next time you press Update."
-        else "Automatic updates are off, so the browser only checks when you press Check for updates.")
-        text("Updates come only from torusapps.com. Each one must match the signed app list and be signed with this browser's own key, or it is thrown away. Nothing about you or what you browse is sent.")
-        action("What's new on torusapps.com", Symbol.LINK) { openSupportPage(SupportPage.WEBSITE) }
+            Str.t(R.string.twice_a_day_the_browser_checks)
+        else Str.t(R.string.automatic_updates_are_off_so_the))
+        text(Str.t(R.string.updates_come_only_from_torusapps_com))
+        action(Str.t(R.string.whats_new_on_torusapps_com), Symbol.LINK) { openSupportPage(SupportPage.WEBSITE) }
     }
 }
 
 /** Android needs a one-time OK before the browser may install its own updates. */
 internal fun MainActivity.askInstallPermission(then: Boolean) {
     store.askedInstallPermission = true
-    panel("Let the browser update itself",
-        "The TV needs your OK once. In its settings, find Install unknown apps (on some TVs Unknown sources, under Security & restrictions) and switch Torus TV Browser on, then press Back.") {
-        action("Open the TV's settings", Symbol.SETTINGS, primary = true) {
+    panel(Str.t(R.string.let_the_browser_update_itself),
+        Str.t(R.string.the_tv_needs_your_ok_once)) {
+        action(Str.t(R.string.open_the_tvs_settings), Symbol.SETTINGS, primary = true) {
             val opened = SelfUpdate.permissionIntents(this@askInstallPermission).any { runCatching { startActivity(it) }.isSuccess }
             if (opened) waitingForInstallPermission = then
-            else message("Open the TV's Settings and look for Install unknown apps or Unknown sources.")
+            else message(Str.t(R.string.open_the_tvs_settings_and_look))
         }
-        action("Not now", Symbol.CLOSE) {}
+        action(Str.t(R.string.not_now), Symbol.CLOSE) {}
     }
 }
 
@@ -61,7 +61,7 @@ internal fun MainActivity.startUpdate() {
         SelfUpdate.Phase.DOWNLOADING, SelfUpdate.Phase.INSTALLING, SelfUpdate.Phase.CHECKING -> { updateWanted = true; message(updateLine(s)) }
         else -> {
             updateWanted = true
-            message("Getting the update…")
+            message(Str.t(R.string.getting_the_update))
             val app = applicationContext
             Thread { SelfUpdate.check(app, fetch = true) }.apply { name = "torus-update"; start() }
         }
@@ -70,8 +70,8 @@ internal fun MainActivity.startUpdate() {
 
 internal fun MainActivity.installNow() {
     updateWanted = false
-    if (SelfUpdate.install(this, quiet = false)) message("Installing. The browser closes for a moment; open it again from the home screen.")
-    else message(SelfUpdate.state.message ?: "The update couldn't start. Try again.")
+    if (SelfUpdate.install(this, quiet = false)) message(Str.t(R.string.installing_the_browser_closes_for_a))
+    else message(SelfUpdate.state.message?.let(Words::show) ?: Str.t(R.string.the_update_couldnt_start_try_again))
 }
 
 internal fun MainActivity.checkForUpdates() {

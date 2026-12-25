@@ -38,6 +38,7 @@ internal class BrowserApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Str.init(this)
         store = BrowserStore(this)
         if (store.autoUpdate) UpdateJob.schedule(this)
         usedIsolatedDirectory = startup.getBoolean("isolated_legacy", false)

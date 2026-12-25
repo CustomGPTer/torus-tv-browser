@@ -8,6 +8,7 @@ import android.app.Activity
 import android.app.UiModeManager
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
@@ -37,10 +38,10 @@ import android.widget.TextView
 import android.widget.Toast
 import java.util.concurrent.Executors
 
-internal enum class SupportPage(val address: String, val fallback: String, val fallbackLabel: String) {
-    WEBSITE(PRODUCT_SITE, SITE_APPS, "Open Torus app catalogue"),
-    UPDATES(PRODUCT_SITE, SITE_UPDATES, "Open Torus updates"),
-    PRIVACY(SITE_PRIVACY, SITE_PRIVACY_GENERAL, "Open Torus privacy page")
+internal enum class SupportPage(val address: String, val fallback: String, val fallbackLabel: Int) {
+    WEBSITE(PRODUCT_SITE, SITE_APPS, R.string.open_torus_app_catalogue),
+    UPDATES(PRODUCT_SITE, SITE_UPDATES, R.string.open_torus_updates),
+    PRIVACY(SITE_PRIVACY, SITE_PRIVACY_GENERAL, R.string.open_torus_privacy_page)
 }
 
 internal class MainActivity : Activity() {
@@ -105,6 +106,11 @@ internal class MainActivity : Activity() {
     private var popupShownFor: String? = null
     val wide get() = isTv || resources.configuration.screenWidthDp >= 720
     val spacing get() = dp(if (wide) 40 else 18)
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        Str.apply(this)
+    }
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -189,7 +195,7 @@ internal class MainActivity : Activity() {
         }
         centre.addView(heading, LinearLayout.LayoutParams(-1, -2))
         centre.space(13)
-        val privacy = label("Privacy by design", if (wide) 21 else 17, Colours.sky).apply {
+        val privacy = label(Str.t(R.string.privacy_by_design), if (wide) 21 else 17, Colours.sky).apply {
             gravity = Gravity.CENTER
             letterSpacing = .08f
         }
@@ -272,21 +278,21 @@ internal class MainActivity : Activity() {
         brand.addView(label(BRAND_NAME, if (wide) 21 else 18, weight = true), LinearLayout.LayoutParams(-2, -2))
         SelfUpdate.waiting()?.let { version ->
             brand.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-            brand.addView(control("Update to $version", Symbol.DOWNLOAD, small = true) { startUpdate() }, LinearLayout.LayoutParams(-2, dp(46)))
+            brand.addView(control(Str.f(R.string.update_to, version), Symbol.DOWNLOAD, small = true) { startUpdate() }, LinearLayout.LayoutParams(-2, dp(46)))
         }
         content.addView(brand, LinearLayout.LayoutParams(-1, -2))
         content.space(if (wide) 41 else 41)
 
         val hero = column()
         content.addView(hero, LinearLayout.LayoutParams(if (wide) dp(506) else -1, -2))
-        hero.addView(label("Browse the web", if (wide) 51 else 37, weight = true).apply {
+        hero.addView(label(Str.t(R.string.browse_the_web), if (wide) 51 else 37, weight = true).apply {
             isAccessibilityHeading = true
             letterSpacing = -.034f
         })
         hero.space(10)
-        hero.addView(label("Enter a web address or search.", if (wide) 19 else 16, Colours.muted))
+        hero.addView(label(Str.t(R.string.enter_a_web_address_or_search), if (wide) 19 else 16, Colours.muted))
         hero.space(24)
-        val address = control("Search or enter address", Symbol.SEARCH, primary = true) { location() }
+        val address = control(Str.t(R.string.search_or_enter_address), Symbol.SEARCH, primary = true) { location() }
         address.gravity = Gravity.CENTER_VERTICAL or Gravity.START
         address.minimumHeight = dp(if (wide) 60 else 57)
         address.setPadding(address.paddingLeft, dp(10), address.paddingRight, dp(10))
@@ -299,21 +305,21 @@ internal class MainActivity : Activity() {
         hero.space(16)
         val privacy = row()
         privacy.addView(Glyph(this, Symbol.LOCK), LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(6) })
-        privacy.addView(label(if (store.historyEnabled) "Local history is on" else "History is off", 13, Colours.muted))
+        privacy.addView(label(if (store.historyEnabled) Str.t(R.string.local_history_is_on) else Str.t(R.string.history_is_off), 13, Colours.muted))
         hero.addView(privacy, LinearLayout.LayoutParams(-1, -2))
         hero.space(if (wide) 29 else 24)
-        hero.addView(label("Favourites", if (wide) 21 else 19, weight = true).apply { isAccessibilityHeading = true })
+        hero.addView(label(Str.t(R.string.favourites), if (wide) 21 else 19, weight = true).apply { isAccessibilityHeading = true })
         hero.space(11)
         val favourites = store.favourites().take(if (wide) 6 else 5)
         if (favourites.isEmpty()) {
-            hero.addView(control("Add a favourite", Symbol.PLUS) { editFavourite(null) },
+            hero.addView(control(Str.t(R.string.add_a_favourite), Symbol.PLUS) { editFavourite(null) },
                 LinearLayout.LayoutParams(if (wide) -2 else -1, -2))
         } else {
             val favScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
             val favRow = row()
             for (favourite in favourites) {
                 val short = favourite.title.take(25)
-                val item = control(short, Symbol.STAR) { openSavedAddress(favourite.url) }.apply {
+                val item = control(short, Symbol.STAR, own = true) { openSavedAddress(favourite.url) }.apply {
                     contentDescription = favourite.title
                 }
                 favRow.addView(item, LinearLayout.LayoutParams(-2, dp(49)).apply { marginEnd = dp(8) })
@@ -323,20 +329,19 @@ internal class MainActivity : Activity() {
         }
 
         val navigation = row().apply { setPadding(dp(if (wide) 32 else 6), dp(5), dp(if (wide) 32 else 6), dp(5)) }
-        nav(navigation, "Home", Symbol.HOME, selected = true) { addressControl?.requestFocus() }
-        nav(navigation, "Tabs", Symbol.TABS) { tabsPanel() }
-        nav(navigation, "Favourites", Symbol.STAR) { favouritesPanel() }
-        nav(navigation, "Settings", Symbol.SETTINGS) { settingsPanel() }
+        nav(navigation, Str.t(R.string.home), Symbol.HOME, selected = true) { addressControl?.requestFocus() }
+        nav(navigation, Str.t(R.string.tabs), Symbol.TABS) { tabsPanel() }
+        nav(navigation, Str.t(R.string.favourites), Symbol.STAR, compact = Str.t(R.string.saved)) { favouritesPanel() }
+        nav(navigation, Str.t(R.string.settings), Symbol.SETTINGS) { settingsPanel() }
         dock.addView(navigation, LinearLayout.LayoutParams(-1, -2))
     }
 
-    private fun nav(row: LinearLayout, title: String, symbol: Symbol, selected: Boolean = false, action: () -> Unit) {
+    private fun nav(row: LinearLayout, title: String, symbol: Symbol, selected: Boolean = false, compact: String = title, action: () -> Unit) {
         val item = control(title, symbol, small = true, text = wide, radius = 2, selected = selected, action = action)
         if (!wide) {
             item.orientation = LinearLayout.VERTICAL
             item.setPadding(dp(2), dp(4), dp(2), dp(4))
-            val compact = if (title == "Favourites") "Saved" else title
-            item.addView(label(compact, 10, weight = true).apply {
+            item.addView(label(compact, 10, weight = true, whole = true).apply {
                 maxLines = 2
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 gravity = Gravity.CENTER
@@ -358,7 +363,7 @@ internal class MainActivity : Activity() {
         if (isTv) body.addView(remote.cursor, FrameLayout.LayoutParams(-1, -1))
         active.failure?.let { drawBrowserError(it) }
         val header = row().apply { setPadding(dp(if (wide) 32 else 10), dp(4), dp(if (wide) 32 else 10), dp(4)) }
-        val address = control("Address bar", Symbol.SEARCH, small = true, text = false, radius = 2) { location(active.url) }
+        val address = control(Str.t(R.string.address_bar), Symbol.SEARCH, small = true, text = false, radius = 2) { location(active.url) }
         addressControl = address
         header.addView(address, LinearLayout.LayoutParams(dp(48), dp(48)))
         val pageLabel = column().apply {
@@ -366,7 +371,7 @@ internal class MainActivity : Activity() {
             isFocusable = false
             setOnClickListener { location(active.url) }
         }
-        browserTitle = label(active.title, if (wide) 17 else 14, weight = true).apply {
+        browserTitle = label(active.shownTitle, if (wide) 17 else 14, weight = true).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
@@ -378,7 +383,7 @@ internal class MainActivity : Activity() {
         pageLabel.space(3)
         pageLabel.addView(securityLabel)
         header.addView(pageLabel, LinearLayout.LayoutParams(0, -2, 1f))
-        tabsButton = control("Tabs (${tabs.size})", Symbol.TABS, small = true, text = wide, radius = 2) { tabsPanel() }
+        tabsButton = control(Str.f(R.string.tabs_2, tabs.size), Symbol.TABS, small = true, text = wide, radius = 2) { tabsPanel() }
         header.addView(tabsButton)
         dock.addView(header, LinearLayout.LayoutParams(-1, -2))
         val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
@@ -391,17 +396,17 @@ internal class MainActivity : Activity() {
         if (isTv) body.addView(progress, FrameLayout.LayoutParams(-1, dp(3), Gravity.BOTTOM))
         else dock.addView(progress, LinearLayout.LayoutParams(-1, dp(3)))
         val buttons = row().apply { setPadding(dp(if (wide) 24 else 3), dp(2), dp(if (wide) 24 else 3), dp(5)) }
-        previousButton = browserButton(buttons, "Back", Symbol.BACK) { if (!active.back()) showHome() }
-        nextButton = browserButton(buttons, "Forward", Symbol.NEXT) { active.forward() }
-        browserButton(buttons, "Reload", Symbol.REFRESH) { active.reload() }
+        previousButton = browserButton(buttons, Str.t(R.string.back), Symbol.BACK) { if (!active.back()) showHome() }
+        nextButton = browserButton(buttons, Str.t(R.string.forward), Symbol.NEXT) { active.forward() }
+        browserButton(buttons, Str.t(R.string.reload), Symbol.REFRESH) { active.reload() }
         if (isTv) {
-            browserButton(buttons, "Page links", Symbol.LINK) { focusPage(RemoteMode.LINKS) }
-            browserButton(buttons, "Pointer", Symbol.POINT) { focusPage(RemoteMode.POINTER) }
-        } else browserButton(buttons, "Home", Symbol.HOME) { showHome() }
-        if (wide) browserButton(buttons, "Favourite", Symbol.STAR) { saveCurrent() }
+            browserButton(buttons, Str.t(R.string.page_links), Symbol.LINK) { focusPage(RemoteMode.LINKS) }
+            browserButton(buttons, Str.t(R.string.pointer), Symbol.POINT) { focusPage(RemoteMode.POINTER) }
+        } else browserButton(buttons, Str.t(R.string.home), Symbol.HOME) { showHome() }
+        if (wide) browserButton(buttons, Str.t(R.string.favourite), Symbol.STAR) { saveCurrent() }
         // A page already fills the screen on a TV.
-        if (!isTv) browserButton(buttons, "Fullscreen", Symbol.FULL) { toggleFullscreen() }
-        browserButton(buttons, "Menu", Symbol.MORE) { browserPanel() }
+        if (!isTv) browserButton(buttons, Str.t(R.string.fullscreen), Symbol.FULL) { toggleFullscreen() }
+        browserButton(buttons, Str.t(R.string.menu), Symbol.MORE) { browserPanel() }
         dock.addView(buttons, LinearLayout.LayoutParams(-1, -2))
         pageChanged(active)
     }
@@ -417,9 +422,9 @@ internal class MainActivity : Activity() {
     }
 
     fun control(title: String, symbol: Symbol? = null, small: Boolean = false, text: Boolean = true,
-                radius: Int = 12, primary: Boolean = false, selected: Boolean = false,
+                radius: Int = 12, primary: Boolean = false, selected: Boolean = false, own: Boolean = false,
                 action: () -> Unit): Control =
-        Control(this, title, symbol, small, text, radius, primary, selected, action)
+        Control(this, title, symbol, small, text, radius, primary, selected, own, action)
 
     fun isTabVisible(tab: BrowserTab) = pageVisible && tabs.getOrNull(index) === tab
 
@@ -434,10 +439,10 @@ internal class MainActivity : Activity() {
 
     fun pageChanged(tab: BrowserTab) {
         if (!isTabVisible(tab)) return
-        browserTitle?.text = tab.title
+        browserTitle?.text = tab.shownTitle
         securityLabel?.text = if (tab.url?.startsWith("https://") == true) {
-            "HTTPS  ·  " + Address.host(tab.url)
-        } else "Unsecured HTTP  ·  " + Address.host(tab.url)
+            "HTTPS  ·  ${Address.host(tab.url)}"
+        } else Str.f(R.string.unsecured_http, Address.host(tab.url))
         securityLabel?.setTextColor(if (tab.url?.startsWith("http://") == true) Colours.amber else Colours.muted)
         pageProgress?.visibility = if (tab.progress in 1..99 && tab.failure == null) View.VISIBLE else View.INVISIBLE
         pageProgress?.progress = tab.progress
@@ -451,7 +456,8 @@ internal class MainActivity : Activity() {
         val site = Address.host(tab.url)
         if (site.isBlank() || site == namedSite) return
         namedSite = site
-        message((if (tab.url?.startsWith("http://") == true) "Unsecured HTTP  ·  " else "") + "$site  ·  Press Back for the browser buttons")
+        message(if (tab.url?.startsWith("http://") == true) Str.f(R.string.unsecured_http_press_back_for_the, site)
+            else Str.f(R.string.press_back_for_the_browser_buttons, site))
     }
 
     /** A page has finished loading: start the remote on something, unless the page already has. */
@@ -489,23 +495,23 @@ internal class MainActivity : Activity() {
         }
         panel.addView(Glyph(this, Symbol.ALERT, Colours.amber), LinearLayout.LayoutParams(dp(36), dp(36)))
         panel.space(14)
-        panel.addView(label("Page unavailable", if (wide) 26 else 22, weight = true))
+        panel.addView(label(Str.t(R.string.page_unavailable), if (wide) 26 else 22, weight = true))
         panel.space(11)
-        panel.addView(label(error, 15, Colours.muted).apply { gravity = Gravity.CENTER })
+        panel.addView(label(Words.show(error), 15, Colours.muted).apply { gravity = Gravity.CENTER })
         panel.space(20)
         val actions = row()
-        actions.addView(control("Retry", Symbol.REFRESH, primary = true) { active.reload() })
-        actions.addView(control("Address bar", Symbol.SEARCH) { location(active.url) },
+        actions.addView(control(Str.t(R.string.retry), Symbol.REFRESH, primary = true) { active.reload() })
+        actions.addView(control(Str.t(R.string.address_bar), Symbol.SEARCH) { location(active.url) },
             LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
         panel.addView(actions)
         active.supportPage?.let { support ->
             panel.space(9)
-            panel.addView(control(support.fallbackLabel, Symbol.LINK, primary = true) { openSavedAddress(support.fallback) })
+            panel.addView(control(Str.t(support.fallbackLabel), Symbol.LINK, primary = true) { openSavedAddress(support.fallback) })
             panel.space(7)
             if (support == SupportPage.PRIVACY) {
-                panel.addView(control("Read Torus TV Browser privacy", Symbol.LOCK) { localPrivacyPanel() })
+                panel.addView(control(Str.t(R.string.read_torus_tv_browser_privacy), Symbol.LOCK) { localPrivacyPanel() })
             } else {
-                panel.addView(control("About this installed version", Symbol.INFO) { aboutPanel() })
+                panel.addView(control(Str.t(R.string.about_this_installed_version), Symbol.INFO) { aboutPanel() })
             }
         }
         body.addView(panel, FrameLayout.LayoutParams(-1, -1))
@@ -525,14 +531,14 @@ internal class MainActivity : Activity() {
             if (support == SupportPage.PRIVACY) localPrivacyPanel()
             else {
                 tab.supportPage = null
-                message("Opening ${if (support == SupportPage.UPDATES) "Torus updates" else "the Torus app catalogue"}.")
+                message(if (support == SupportPage.UPDATES) Str.t(R.string.opening_torus_updates) else Str.t(R.string.opening_the_torus_app_catalogue))
                 openTabAddress(tab, support.fallback)
             }
         }
     }
 
     fun openSavedAddress(raw: String, new: Boolean = false) {
-        val address = Address.validated(raw) ?: return message("This web address is invalid.")
+        val address = Address.validated(raw) ?: return message(Str.t(R.string.this_web_address_is_invalid))
         openAddress(address, new)
     }
 
@@ -543,12 +549,12 @@ internal class MainActivity : Activity() {
                 val submit: (SearchEngine) -> Unit = { provider ->
                     val address = provider.addressFor(result.query)
                     if (address != null) openAddress(address, new)
-                    else showMessagePanel("Search is too long", "Shorten the query and submit it again.")
+                    else showMessagePanel(Str.t(R.string.search_is_too_long), Str.t(R.string.shorten_the_query_and_submit_it))
                 }
                 val search = store.engine
                 if (search == null) enginePanel(submit) else submit(search)
             }
-            is Destination.Unsupported -> message(result.reason)
+            is Destination.Unsupported -> message(Words.show(result.reason))
             is Destination.Web -> openAddress(result.url, new)
         }
     }
@@ -572,8 +578,8 @@ internal class MainActivity : Activity() {
         val url = Address.validated(address) ?: return
         if (siteData.requiresRestart) {
             if (siteData.needsIsolatedDirectory) app.preferLegacyDirectory()
-            showMessagePanel("Browser needs to reopen",
-                "Close and reopen Torus to start an isolated session with this WebView version.", "Close Torus") { closeProcess() }
+            showMessagePanel(Str.t(R.string.browser_needs_to_reopen),
+                Str.t(R.string.close_and_reopen_torus_to_start), Str.t(R.string.close_torus)) { closeProcess() }
             return
         }
         if (url.startsWith("http://") && Address.origin(url)?.let { it in shield.httpOrigins } != true) {
@@ -587,7 +593,7 @@ internal class MainActivity : Activity() {
         pageError?.let(body::removeView)
         val engine = runCatching { tab.prepare(url, history) }.getOrElse {
             tab.url = url
-            tab.failure = "Android System WebView could not start. Update it through the device settings and retry."
+            tab.failure = Str.t(R.string.android_system_webview_could_not_start)
             if (tab === active) { pageVisible = true; render(); if (isTv) focusToolbar() }
             return
         }
@@ -616,7 +622,7 @@ internal class MainActivity : Activity() {
 
     private fun updateTabCount() {
         val button = tabsButton ?: return
-        val title = "Tabs (${tabs.size})"
+        val title = Str.f(R.string.tabs_2, tabs.size)
         button.contentDescription = title
         (button.getChildAt(1) as? TextView)?.text = title
     }
@@ -649,7 +655,7 @@ internal class MainActivity : Activity() {
 
     fun addTab(): BrowserTab? {
         if (tabs.size >= 8) {
-            message("Eight tabs are open. Close one to add another.")
+            message(Str.t(R.string.eight_tabs_are_open_close_one))
             return null
         }
         val tab = BrowserTab(this)
@@ -705,9 +711,9 @@ internal class MainActivity : Activity() {
         root.postDelayed({
             if (popupShownFor == v || SelfUpdate.waiting() != v || !quiet()) return@postDelayed
             popupShownFor = v
-            panel("Torus TV Browser $v is ready", "A new version is out on torusapps.com. It takes about a minute, and your bookmarks, tabs and settings stay.") {
-                action("Update now", Symbol.DOWNLOAD, primary = true) { startUpdate() }
-                action("Later", Symbol.CLOSE) {}
+            panel(Str.f(R.string.torus_tv_browser_is_ready, v), Str.t(R.string.a_new_version_is_out_on)) {
+                action(Str.t(R.string.update_now), Symbol.DOWNLOAD, primary = true) { startUpdate() }
+                action(Str.t(R.string.later), Symbol.CLOSE) {}
             }
         }, delayMs)
     }
@@ -730,10 +736,10 @@ internal class MainActivity : Activity() {
 
         val deadline = Runnable {
             if (!isFinishing && !isDestroyed) {
-                sessionPanel = panel("Still clearing this session",
-                    "You can wait here or close Torus and finish clearing the session when it reopens.") {
-                    action("Keep waiting", Symbol.BACK, primary = true) {}
-                    action("Close Torus", Symbol.END) { closeProcess() }
+                sessionPanel = panel(Str.t(R.string.still_clearing_this_session),
+                    Str.t(R.string.you_can_wait_here_or_close)) {
+                    action(Str.t(R.string.keep_waiting), Symbol.BACK, primary = true) {}
+                    action(Str.t(R.string.close_torus), Symbol.END) { closeProcess() }
                 }
             }
         }
@@ -768,7 +774,7 @@ internal class MainActivity : Activity() {
         if (exit) {
             sessionRetired = true
             finishAndRemoveTask()
-        } else message("Session ended. Tabs and temporary site data cleared.")
+        } else message(Str.t(R.string.session_ended_tabs_and_temporary_site))
     }
 
     private fun closeProcess() {
@@ -798,7 +804,7 @@ internal class MainActivity : Activity() {
         visible = true
         SelfUpdate.listener = { onUpdateState() }
         onUpdateState()
-        SelfUpdate.justUpdatedFrom(this)?.let { message("Updated to version ${BuildConfig.VERSION_NAME}") }
+        SelfUpdate.justUpdatedFrom(this)?.let { message(Str.f(R.string.updated_to_version, BuildConfig.VERSION_NAME)) }
         val app = applicationContext
         if (waitingForInstallPermission) {
             waitingForInstallPermission = false
@@ -824,6 +830,13 @@ internal class MainActivity : Activity() {
         pauseActive()
         tabs.firstNotNullOfOrNull { it.view }?.pauseTimers()
         super.onStop()
+    }
+
+    /** Draws the browser again after its language has changed. Tabs and pages stay as they are. */
+    fun languageChanged() {
+        render()
+        if (isTv && pageVisible && remoteMode != RemoteMode.TOOLBAR) focusPage(remoteMode)
+        else if (isTv) addressControl?.requestFocus()
     }
 
     override fun onConfigurationChanged(config: Configuration) {
@@ -865,11 +878,11 @@ internal class MainActivity : Activity() {
             }
             SelfUpdate.Phase.UP_TO_DATE -> if (updateWanted || checkWanted) {
                 updateWanted = false; checkWanted = false
-                if (updatePanel == null) message("You have the newest version.")
+                if (updatePanel == null) message(Str.t(R.string.you_have_the_newest_version))
             }
             SelfUpdate.Phase.IDLE -> if (checkWanted) {
                 checkWanted = false
-                if (updatePanel == null && s.version != null) message("Version ${s.version} is available.")
+                if (updatePanel == null && s.version != null) message(Str.f(R.string.version_is_available, s.version))
             }
             else -> {}
         }
@@ -887,7 +900,7 @@ internal class MainActivity : Activity() {
 
     fun copy(label: String, value: String) {
         getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(label, value))
-        if (Build.VERSION.SDK_INT < 33) message("Copied")
+        if (Build.VERSION.SDK_INT < 33) message(Str.t(R.string.copied))
     }
 
     fun paste(): String? =
@@ -915,7 +928,7 @@ internal class MainActivity : Activity() {
                 val fallback = KeyEvent(event)
                 if (remote.media(code) {
                     if (!dispatchNativeMedia(fallback) && fallback.repeatCount == 0) {
-                        message("Use the player controls for this page.")
+                        message(Str.t(R.string.use_the_player_controls_for_this))
                     }
                 }) return true
             }
@@ -987,7 +1000,7 @@ internal class MainActivity : Activity() {
         applyFullscreen(immersivePage)
         applyInsets()
         if (immersivePage) {
-            message("Use Back to show browser controls")
+            message(Str.t(R.string.use_back_to_show_browser_controls))
         } else focusToolbar()
     }
 

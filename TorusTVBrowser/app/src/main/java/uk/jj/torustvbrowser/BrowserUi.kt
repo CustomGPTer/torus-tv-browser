@@ -12,6 +12,7 @@ import android.graphics.Path
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -49,14 +50,42 @@ internal fun Context.states(radius: Int, primary: Boolean = false, selected: Boo
             radius, if (selected) Colours.sky else Colours.border))
     }
 
-internal fun Context.label(text: CharSequence, size: Int, colour: Int = Colours.strong, weight: Boolean = false) =
-    TextView(this).apply {
+internal fun Context.label(text: CharSequence, size: Int, colour: Int = Colours.strong, weight: Boolean = false, whole: Boolean = false) =
+    (if (whole && !Str.english()) WholeWords(this) else TextView(this)).apply {
         this.text = text
         textSize = size.toFloat()
         setTextColor(colour)
         typeface = if (weight) Typeface.create("sans-serif-medium", Typeface.NORMAL) else Typeface.create("sans-serif", Typeface.NORMAL)
         includeFontPadding = false
     }
+
+/** A short name in another language: slightly smaller letters instead of a word split across two lines. */
+private class WholeWords(context: Context) : TextView(context) {
+    private var fullSize = 0f
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        if (fullSize == 0f) fullSize = textSize
+        if (textSize != fullSize) setTextSize(TypedValue.COMPLEX_UNIT_PX, fullSize)
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        var scale = 1f
+        while (splitsWord() && scale > .65f) {
+            scale -= .05f
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, fullSize * scale)
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+    }
+}
+
+/** True when a line ends in the middle of a word. Chinese may break anywhere. */
+private fun TextView.splitsWord(): Boolean {
+    val lines = layout ?: return false
+    fun inWord(letter: Char) = !Character.isIdeographic(letter.code) && (letter.isLetterOrDigit() ||
+        Character.getType(letter) == Character.NON_SPACING_MARK.toInt() || Character.getType(letter) == Character.COMBINING_SPACING_MARK.toInt())
+    return (0 until lines.lineCount - 1).any { line ->
+        val end = lines.getLineEnd(line)
+        end in 1 until text.length && inWord(text[end - 1]) && inWord(text[end])
+    }
+}
 
 internal fun Context.column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 internal fun Context.row() = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -65,8 +94,14 @@ internal fun LinearLayout.space(height: Int) { addView(View(context), LinearLayo
 internal class Control(
     context: Context, title: String, icon: Symbol? = null, small: Boolean = false,
     presentText: Boolean = true, radius: Int = 12, primary: Boolean = false, selected: Boolean = false,
+    /** The person's own words, such as a page title. These are shortened to fit; the browser's own names never are. */
+    own: Boolean = false,
     action: () -> Unit
 ) : LinearLayout(context) {
+    /** Set outside English only, where a name can be longer than its space. */
+    private var longName: TextView? = null
+    private var fullSize = 0f
+
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER
@@ -91,9 +126,32 @@ internal class Control(
                 importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
                 setTextColor(ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
                     intArrayOf(Colours.muted, Colours.strong)))
+                if (!own && !Str.english()) { longName = this; fullSize = textSize }
             })
         }
         setOnClickListener { action() }
+    }
+
+    /** A longer name in another language gets slightly smaller letters, then a second line. English is drawn as designed. */
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val name = longName
+        if (name != null && (name.textSize != fullSize || name.maxLines != 1)) {
+            name.setTextSize(TypedValue.COMPLEX_UNIT_PX, fullSize)
+            name.maxLines = 1
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        if (name == null) return
+        fun cut() = name.layout?.let { it.lineCount > 0 && it.getEllipsisCount(it.lineCount - 1) > 0 } == true
+        fun shrink(scale: Float) {
+            name.setTextSize(TypedValue.COMPLEX_UNIT_PX, fullSize * scale)
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+        for (scale in listOf(.95f, .9f, .85f, .8f)) if (cut()) shrink(scale)
+        if (cut() && ' ' in name.text.trim()) {
+            name.maxLines = 2
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+        for (scale in listOf(.75f, .7f, .65f, .6f)) if (cut() || name.splitsWord()) shrink(scale)
     }
 
     override fun getAccessibilityClassName(): CharSequence = "android.widget.Button"
