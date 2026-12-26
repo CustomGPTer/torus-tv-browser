@@ -1,7 +1,6 @@
-Torus TV Browser 1.0.13
+## Torus TV Browser 1.0.14
 
-New
-- Now in eight languages: English, French, Spanish, German, Portuguese (Brazil), Russian, Hindi and Simplified Chinese.
-- Torus TV Browser follows your phone's language, or pick one in Settings > Language.
+- Now also in Indonesian, Turkish and Italian.
+- Downloads keep their own name and ending when a site sends the wrong file type.
 
-Nothing else has changed. Install over your current Torus TV Browser to keep everything.
+Installs over the earlier version and keeps everything.
