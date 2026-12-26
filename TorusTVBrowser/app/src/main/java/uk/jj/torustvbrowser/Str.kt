@@ -18,7 +18,7 @@ internal object Str {
 
     /** Languages the browser has text for, in the order shown, with each name in its own language. Keep res/xml/locales_config.xml in step. */
     val LANGUAGES = listOf("en" to "English", "zh-CN" to "简体中文", "de" to "Deutsch", "es" to "Español", "fr" to "Français",
-        "pt-BR" to "Português (Brasil)", "ru" to "Русский", "hi" to "हिन्दी")
+        "pt-BR" to "Português (Brasil)", "ru" to "Русский", "hi" to "हिन्दी", "id" to "Bahasa Indonesia", "tr" to "Türkçe", "it" to "Italiano")
 
     fun init(context: Context) { app = context }
 

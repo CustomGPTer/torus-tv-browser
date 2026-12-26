@@ -22,7 +22,6 @@ import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.HttpAuthHandler
-import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -709,8 +708,9 @@ internal fun MainActivity.download(tab: BrowserTab, raw: String, userAgent: Stri
         message(Str.t(R.string.this_download_needs_a_direct_http))
         return
     }
-    val type = mime?.substringBefore(';')?.takeIf { it.contains('/') } ?: "application/octet-stream"
-    val name = URLUtil.guessFileName(url, disposition, type).replace(Regex("[/\\\\\\p{Cc}\\p{Cf}]"), "_").take(155).ifBlank { "download" }
+    val named = FileName.of(url, disposition, mime, 155)
+    val type = named.mime
+    val name = named.name
     val bytes = if (length > 0) " · " + android.text.format.Formatter.formatFileSize(Str.context(), length) else ""
     panel(Str.t(R.string.save_this_file), "$name$bytes\n${Address.host(url)}") {
         action(Str.t(R.string.cancel), Symbol.CLOSE, primary = true) {}
